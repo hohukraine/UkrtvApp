@@ -28,20 +28,20 @@ class ProviderManager @Inject constructor(
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private val allProviders: List<MediaProvider> = listOf(
-        UaflixProvider(htmlHttpClient, sessionRepository, catalogRepository, seriesIndexRepository),
-        UakinoProvider(htmlHttpClient, sessionRepository, catalogRepository)
+        DopiznaProvider(htmlHttpClient),
+        UaflixProvider(htmlHttpClient, sessionRepository, catalogRepository, seriesIndexRepository)
     )
 
     private fun getById(id: String): MediaProvider? =
         allProviders.find { it.name.equals(id, ignoreCase = true) }
 
-    val uakinoProvider: MediaProvider get() = getById("Uakino") ?: allProviders.first()
     val uaflixProvider: MediaProvider get() = getById("UAFLIX") ?: allProviders.first()
+    val dopiznaProvider: MediaProvider get() = getById("Dopizna") ?: allProviders.first()
 
-    private val _activeProvider = MutableStateFlow<MediaProvider>(uaflixProvider)
+    private val _activeProvider = MutableStateFlow<MediaProvider>(dopiznaProvider)
     val activeProvider: StateFlow<MediaProvider> = _activeProvider
 
-    private val _brandColor = MutableStateFlow(Color.parseColor(uaflixProvider.brandColor))
+    private val _brandColor = MutableStateFlow(Color.parseColor(dopiznaProvider.brandColor))
     val brandColor: StateFlow<Int> = _brandColor
 
     val availableProviders: List<MediaProvider> get() = allProviders
@@ -52,6 +52,11 @@ class ProviderManager @Inject constructor(
         if (provider != null && provider.name != _activeProvider.value.name) {
             _activeProvider.value = provider
             _brandColor.value = Color.parseColor(provider.brandColor)
+        } else if (provider == null && savedProvider.isNotBlank()) {
+            // Saved provider no longer exists (e.g. removed Uakino) -> use Dopizna default.
+            homePreferences.setDefaultProvider("Dopizna")
+            _activeProvider.value = dopiznaProvider
+            _brandColor.value = Color.parseColor(dopiznaProvider.brandColor)
         }
     }
 
@@ -61,8 +66,8 @@ class ProviderManager @Inject constructor(
 
     fun getOppositeProvider(url: String): MediaProvider? {
         return when {
-            url.contains("uakino") -> uaflixProvider
-            url.contains("uafix") || url.contains("uaflix") -> uakinoProvider
+            url.contains("dopizna.com") -> uaflixProvider
+            url.contains("uafix") || url.contains("uaflix") -> dopiznaProvider
             else -> null
         }
     }

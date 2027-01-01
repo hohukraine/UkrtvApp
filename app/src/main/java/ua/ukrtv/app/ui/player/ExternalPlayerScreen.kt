@@ -75,14 +75,22 @@ fun ExternalPlayerScreen(
         scope.launch {
             val returnResult = viewModel.handleExternalPlayerResult(result.resultCode, result.data)
             AppLogger.d("ExternalPlayer", "handleExternalPlayerResult returned: $returnResult")
-            viewModel.releaseEngine()
             when (returnResult) {
                 is ExternalPlayerReturnResult.Advanced -> {
+                    viewModel.releaseEngine()
                     AppLogger.d("ExternalPlayer", "Showing advance countdown")
                     showAdvanceCountdown = true
                     advanceCountdown = 5
                 }
+                is ExternalPlayerReturnResult.Retry -> {
+                    // ViewModel swapped the stream (https/original, fallback, or mirror).
+                    // Relaunch external player without leaving the screen.
+                    AppLogger.d("ExternalPlayer", "Retrying external playback with recovered stream")
+                    resultHandled = false
+                    playerLaunched = false
+                }
                 else -> {
+                    viewModel.releaseEngine()
                     AppLogger.d("ExternalPlayer", "Not advancing, closing screen")
                     playerLaunched = false
                     onBack()

@@ -75,6 +75,6 @@ class HttpDowngradeProbe internal constructor(
 
     companion object {
         private const val PROBE_TIMEOUT_MS = 4_000L
-        private val DEFAULT_PROBLEM_HOSTS = listOf("ashdi", "hdvb", "vidmoly", "mcloud", "uakino", "uaflix", "uafix")
+        private val DEFAULT_PROBLEM_HOSTS = listOf("hdvb", "vidmoly", "mcloud", "uakino", "uaflix", "uafix")
     }
 }

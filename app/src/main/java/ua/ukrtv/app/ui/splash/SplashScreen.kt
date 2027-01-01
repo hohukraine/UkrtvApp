@@ -27,7 +27,7 @@ fun SplashScreen(
 ) {
     val colors = listOf(
         Color(0xFF31C469), // Eneyida
-        Color(0xFFCA563F), // Uakino
+        Color(0xFF7C4DFF), // Dopizna
         providerColor,      // Selected/Default
         Color(0xFF6E85B7)  // BrandBlue
     ).distinct()

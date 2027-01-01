@@ -13,6 +13,7 @@ object DleResolutionUtils {
     private val SEASON_REGEXES = listOf(
         Regex("""(?:сезон|season|sezon)[\s\-_]*([0-9]{1,2})""", RegexOption.IGNORE_CASE),
         Regex("""([0-9]{1,2})[\s\-_]*(?:сезон|season|sezon)""", RegexOption.IGNORE_CASE),
+        Regex("""\bs_?(\d+)[._-]*(?:ep_?\d+)?\b""", RegexOption.IGNORE_CASE),
         Regex("""\bs(\d+)(?:e\d+)?\b""", RegexOption.IGNORE_CASE),
         Regex("""s(\d+)e\d+""", RegexOption.IGNORE_CASE),
         Regex("""/(\d+)[\s\-_]*сезон""", RegexOption.IGNORE_CASE)
@@ -21,6 +22,7 @@ object DleResolutionUtils {
     // Episode markers. Deliberately avoids matching a bare "e" followed by digits, otherwise
     // content IDs like "34310-ferma-klarksona-5-sezon.html" get misread as episode numbers.
     private val EPISODE_REGEXES = listOf(
+        Regex("""s_?\d+[._-]*ep_?([0-9]{1,3})\b""", RegexOption.IGNORE_CASE),
         Regex("""\bep(?:isode)?[\s._-]*([0-9]{1,3})""", RegexOption.IGNORE_CASE),
         Regex("""\bs[0-9]{1,2}e([0-9]{1,3})\b""", RegexOption.IGNORE_CASE),
         Regex("""(?:season|sezon)-[0-9]{1,2}-episode-([0-9]{1,3})""", RegexOption.IGNORE_CASE),

@@ -58,22 +58,40 @@ internal class SearchSource(
 
         try {
             PerformanceMonitor.begin("SearchSource.search")
-            catalogRepository.awaitProviderReady(provider.name)
-            val exact = catalogRepository.searchByProviderWordsExact(provider.name, q, limit = 100)
-            val entities = if (exact.isNotEmpty()) exact else catalogRepository.searchByProviderWords(provider.name, q, limit = 100)
-            AppLogger.d("SearchSource", "Search for '$q' on ${provider.name} found ${entities.size} items")
-            val movies = entities.map { entity ->
-                Movie(
-                    id = entity.url,
-                    title = entity.title,
-                    poster = entity.poster,
-                    pageUrl = entity.url,
-                    provider = entity.provider,
-                    rating = entity.rating.ifEmpty { null },
-                    year = entity.year.toIntOrNull(),
-                    quality = entity.quality.ifEmpty { null },
-                    contentType = entity.contentType.ifEmpty { null }
-                )
+
+            val usesCatalog = provider.name.equals("UAFLIX", ignoreCase = true)
+            val movies = if (usesCatalog) {
+                catalogRepository.awaitProviderReady(provider.name)
+                val exact = catalogRepository.searchByProviderWordsExact(provider.name, q, limit = 100)
+                val entities = if (exact.isNotEmpty()) exact else catalogRepository.searchByProviderWords(provider.name, q, limit = 100)
+                AppLogger.d("SearchSource", "Search for '$q' on ${provider.name} found ${entities.size} items")
+                entities.map { entity ->
+                    Movie(
+                        id = entity.url,
+                        title = entity.title,
+                        poster = entity.poster,
+                        pageUrl = entity.url,
+                        provider = entity.provider,
+                        rating = entity.rating.ifEmpty { null },
+                        year = entity.year.toIntOrNull(),
+                        quality = entity.quality.ifEmpty { null },
+                        contentType = entity.contentType.ifEmpty { null }
+                    )
+                }
+            } else {
+                val items = provider.search(query.trim(), limit = 30)
+                AppLogger.d("SearchSource", "Direct search for '$q' on ${provider.name} found ${items.size} items")
+                items.map { item ->
+                    Movie(
+                        id = item.url,
+                        title = item.title,
+                        poster = item.imageUrl,
+                        pageUrl = item.url,
+                        provider = item.provider,
+                        year = item.year?.toIntOrNull(),
+                        contentType = item.type
+                    )
+                }
             }.distinctBy { it.pageUrl }
 
             if (movies.isNotEmpty()) {

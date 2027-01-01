@@ -81,7 +81,7 @@ private fun TvSettingsScreen(
         }
     }
 
-    val providers = remember { listOf("UAFLIX" to "UAFLIX", "Uakino" to "Uakino") }
+    val providers = remember { listOf("Dopizna" to "Dopizna", "UAFLIX" to "UAFLIX") }
     val homeSections = remember(uiState.homeLayout) {
         listOf(
             "Продовжити перегляд" to uiState.homeLayout.showContinueWatching,
@@ -650,7 +650,7 @@ private fun PhoneSettingsScreen(
             Text("Провайдер за замовчуванням", color = Color.White.copy(alpha = 0.4f), fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("UAFLIX" to "UAFLIX", "Uakino" to "Uakino").forEach { (id, label) ->
+                listOf("Dopizna" to "Dopizna", "UAFLIX" to "UAFLIX").forEach { (id, label) ->
                     val isSelected = id == uiState.defaultProvider
                     Box(
                         modifier = Modifier

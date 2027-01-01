@@ -367,27 +367,27 @@ private fun TvHomeScreen(
                         } else {
                             activeBannerMovie?.let { b ->
                                 Movie(
-                                    id = b.uakinoUrl.ifBlank { b.uaflixUrl }.ifBlank { b.title },
+                                    id = b.uaflixUrl.ifBlank { b.uakinoUrl }.ifBlank { b.title },
                                     title = b.title,
                                     poster = b.posterUrl,
-                                    pageUrl = b.uakinoUrl.ifBlank { b.uaflixUrl },
+                                    pageUrl = b.uaflixUrl.ifBlank { b.uakinoUrl },
                                     year = b.year.toIntOrNull(),
                                     genres = b.genres,
                                     duration = if (b.year.isNotBlank()) b.year else null,
                                     description = b.comment.ifBlank { b.originalTitle },
-                                    provider = if (b.uaflixUrl.isNotBlank()) "uaflix" else if (b.uakinoUrl.isNotBlank()) "uakino" else null
+                                    provider = if (b.uaflixUrl.isNotBlank()) "uaflix" else null
                                 )
                             } ?: heroState.top200Banners.firstOrNull()?.let { b ->
                                 Movie(
-                                    id = b.uakinoUrl.ifBlank { b.uaflixUrl }.ifBlank { b.title },
+                                    id = b.uaflixUrl.ifBlank { b.uakinoUrl }.ifBlank { b.title },
                                     title = b.title,
                                     poster = b.posterUrl,
-                                    pageUrl = b.uakinoUrl.ifBlank { b.uaflixUrl },
+                                    pageUrl = b.uaflixUrl.ifBlank { b.uakinoUrl },
                                     year = b.year.toIntOrNull(),
                                     genres = b.genres,
                                     duration = if (b.year.isNotBlank()) b.year else null,
                                     description = b.comment.ifBlank { b.originalTitle },
-                                    provider = if (b.uaflixUrl.isNotBlank()) "uaflix" else if (b.uakinoUrl.isNotBlank()) "uakino" else null
+                                    provider = if (b.uaflixUrl.isNotBlank()) "uaflix" else null
                                 )
                             } ?: sections.getOrNull(activeIndex.coerceIn(0, sections.lastIndex))?.items?.firstOrNull()
                         }

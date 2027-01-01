@@ -260,7 +260,10 @@ private fun CompactMediaCard(
                     placeholder = PlaceholderDark
                 )
                 movie.provider?.let { p ->
-                    val pColor = if (p == "Uakino") Color(0xFFFF6B35) else Color(0xFF4ECDC4)
+                    val pColor = when (p) {
+                        "Dopizna" -> Color(0xFF7C4DFF)
+                        else -> Color(0xFF4ECDC4)
+                    }
                     Box(modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(pColor.copy(0.85f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp)) {
                         Text(p.uppercase(), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }

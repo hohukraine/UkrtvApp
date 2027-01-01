@@ -117,6 +117,8 @@ class PlayerViewModel @Inject constructor(
     private var externalPlayerLaunchLocked = false
     private var externalPlayerLauncher: ExternalPlayerLauncher? = null
     private var installedPlayers: List<ExternalPlayerInfo> = emptyList()
+    private var skipHttpDowngradeForVlc = false
+    private var externalPlayerRecoveryAttempts = 0
 
     fun tryAcquireExternalPlayerLaunchLock(): Boolean {
         synchronized(externalPlayerLaunchLock) {
@@ -200,6 +202,9 @@ class PlayerViewModel @Inject constructor(
         loadJob?.cancel()
         preResolveJob?.cancel()
         lastSavedPosition = -1L
+        crossProviderRetried = false
+        skipHttpDowngradeForVlc = false
+        externalPlayerRecoveryAttempts = 0
         isResolving = true
 
         _state.update { it.copy(status = PlayerStatus.Loading(this.title), deepResolutionPending = true) }
@@ -273,11 +278,14 @@ class PlayerViewModel @Inject constructor(
         // Infer if still missing after resolution
         inferSeasonEpisodeFromUrl(res.sourcePageUrl.ifEmpty { pageUrl })
         
-        val displayTitle = if (subtitle.isEmpty() && this.season != null) {
+        val baseTitle = if (subtitle.isEmpty() && this.season != null) {
              "${this.title} (S${this.season} E${this.episode})"
         } else if (subtitle.isNotEmpty()) {
             "${this.title} ($subtitle)"
         } else this.title
+        val displayTitle = if (res.providerName.contains("UAKino.cx", ignoreCase = true)) {
+            "$baseTitle • дзеркало UAKino.cx"
+        } else baseTitle
 
         _state.update { it.copy(
             status = PlayerStatus.Ready(res.streamUrl, displayTitle, subtitle, pos, 0L, playbackReferer, res.streamType),
@@ -419,6 +427,31 @@ class PlayerViewModel @Inject constructor(
             return
         }
 
+        if (!crossProviderRetried) {
+            crossProviderRetried = true
+            val failedUrl = ready.url
+            val failedError = errorName
+            viewModelScope.launch {
+                val mirror = withContext(Dispatchers.IO) {
+                    streamResolvingInteractor.resolveOnMirror(pageUrl, title, season, episode)
+                }
+                if (mirror != null) {
+                    withContext(Dispatchers.Main) {
+                        val currentPosition = (_state.value.status as? PlayerStatus.Ready)?.positionMs
+                            ?: getSavedPosition()
+                        AppLogger.w("Player", "Playback failed for $failedUrl ($failedError); resumed from mirror ${mirror.sourcePageUrl}")
+                        applyStreamResult(mirror, this@PlayerViewModel.subtitle, currentPosition)
+                    }
+                } else {
+                    AppLogger.e("Player", "Playback failed for $failedUrl: $failedError (mirror unavailable)")
+                    withContext(Dispatchers.Main) {
+                        _state.update { it.copy(status = PlayerStatus.Error(failedError)) }
+                    }
+                }
+            }
+            return
+        }
+
         AppLogger.e("Player", "Playback failed for ${ready.url}: $errorName")
         _state.update { it.copy(status = PlayerStatus.Error(errorName)) }
     }
@@ -534,8 +567,10 @@ class PlayerViewModel @Inject constructor(
         // For VLC, untrusted-cert https streams are downgraded to plain http (when the host
         // serves the same content over http) so VLC never shows its certificate dialog.
         var streamUrl = status.url
-        if (playerInfo.packageName == ExternalPlayerInfo.VLC.packageName) {
+        if (playerInfo.packageName == ExternalPlayerInfo.VLC.packageName && !skipHttpDowngradeForVlc) {
             streamUrl = httpDowngradeProbe.maybeDowngrade(streamUrl, status.streamType, status.referer)
+        } else if (playerInfo.packageName == ExternalPlayerInfo.VLC.packageName) {
+            AppLogger.d("ExternalPlayer", "Skipping VLC HTTP downgrade for retry: $streamUrl")
         }
         val config = ExternalPlayerLauncher.PlayerLaunchConfig(
             streamUrl = streamUrl,
@@ -596,6 +631,18 @@ class PlayerViewModel @Inject constructor(
                     advanceToNextEpisodeFromExternalPlayer()
                     return ExternalPlayerReturnResult.Advanced
                 }
+            }
+
+            val ready = _state.value.status as? PlayerStatus.Ready
+            val isVlc = playerPreferences.externalPlayerPackage.value == ExternalPlayerInfo.VLC.packageName
+            val quickNoData = elapsedInPlayerMs in 0 until 15_000L
+            val canRecover = !manualExit && isVlc && ready != null && quickNoData && externalPlayerRecoveryAttempts < MAX_EXTERNAL_PLAYER_RECOVERY_ATTEMPTS
+            if (canRecover) {
+                externalPlayerRecoveryAttempts++
+                val readyStatus = ready ?: return ExternalPlayerReturnResult.NoData
+                AppLogger.w("ExternalPlayer", "Quick empty VLC result, attempting external recovery #$externalPlayerRecoveryAttempts for ${readyStatus.url}")
+                val recovered = recoverExternalPlaybackAfterFailure(readyStatus)
+                if (recovered) return ExternalPlayerReturnResult.Retry
             }
             return ExternalPlayerReturnResult.NoData
         }
@@ -914,6 +961,58 @@ class PlayerViewModel @Inject constructor(
         super.onCleared()
     }
 
+    private suspend fun recoverExternalPlaybackAfterFailure(ready: PlayerStatus.Ready): Boolean {
+        // 1) VLC-only: our HTTP downgrade (cert-dialog workaround) may break some ashdi HLS.
+        // Retry once with the original HTTPS URL.
+        if (!skipHttpDowngradeForVlc && ready.url.startsWith("http://") &&
+            ua.ukrtv.app.data.streaming.inferReferer(ready.url).contains("ashdi.vip")
+        ) {
+            skipHttpDowngradeForVlc = true
+            _state.update { it.copy(status = ready.copy(url = "https://" + ready.url.removePrefix("http://"))) }
+            AppLogger.w("ExternalPlayer", "Retrying VLC with original HTTPS URL")
+            return true
+        }
+
+        // 2) Try next resolved stream/fallback for the same source.
+        val nextIndex = currentStreamIndex + 1
+        if (nextIndex < availableStreams.size) {
+            currentStreamIndex = nextIndex
+            val nextUrl = availableStreams[nextIndex]
+            val nextReferer = ua.ukrtv.app.data.streaming.inferReferer(nextUrl).ifEmpty { ready.referer }
+            skipHttpDowngradeForVlc = false
+            AppLogger.w("ExternalPlayer", "Retrying external playback with fallback ${nextIndex + 1}/${availableStreams.size}: $nextUrl")
+            _state.update {
+                it.copy(
+                    status = ready.copy(
+                        url = nextUrl,
+                        referer = nextReferer,
+                        streamType = safeStreamType("", nextUrl)
+                    )
+                )
+            }
+            return true
+        }
+
+        // 3) Last resort: playback-only mirror (uakino.cx) while preserving position/S-E.
+        if (!crossProviderRetried) {
+            crossProviderRetried = true
+            val mirror = withContext(Dispatchers.IO) {
+                streamResolvingInteractor.resolveOnMirror(pageUrl, title, season, episode)
+            }
+            if (mirror != null) {
+                val currentPosition = ready.positionMs
+                withContext(Dispatchers.Main) {
+                    AppLogger.w("ExternalPlayer", "Retrying external playback from mirror ${mirror.sourcePageUrl}")
+                    applyStreamResult(mirror, this@PlayerViewModel.subtitle, currentPosition)
+                }
+                skipHttpDowngradeForVlc = false
+                return true
+            }
+            AppLogger.w("ExternalPlayer", "Mirror unavailable for external recovery")
+        }
+        return false
+    }
+
     companion object {
         const val KEY_CONTENT_ID = "ext_content_id"
         const val KEY_PAGE_URL = "ext_page_url"
@@ -925,5 +1024,6 @@ class PlayerViewModel @Inject constructor(
         private const val KEY_VOICEOVER = "ext_voiceover"
         const val KEY_EXTERNAL_DURATION = "ext_external_duration"
         private const val MIN_EXTERNAL_PLAYBACK_MS_FOR_COMPLETION = 90_000L
+        private const val MAX_EXTERNAL_PLAYER_RECOVERY_ATTEMPTS = 3
     }
 }

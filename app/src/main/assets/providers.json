@@ -1,27 +1,5 @@
 [
   {
-    "name": "Uakino",
-    "baseUrl": "https://uakino.best/",
-    "brandColor": "#E50914",
-    "logoUrl": "https://uakino.best/templates/uakino/images/logo.png",
-    "selectors": {
-      "item": ".movie-item, .short-item",
-      "title": ".movie-title, .short-title",
-      "poster": "img[data-src], img[src]",
-      "description": ".full-text, .full-description",
-      "year": ".movie-desk-item:contains(Рік:) .deck-value, .fi-year"
-    },
-    "seriesMarkers": ["/seriesss/", "/seriali/", "/animeukr/", "/cartoon/", "/cartoons/", "/tv-shows/"],
-    "categoryPaths": {
-      "MOVIES": "filmy/online/",
-      "SERIES": "seriesss/online/",
-      "ANIME": "animeukr/online/",
-      "CARTOONS": "cartoon/online/",
-      "CARTOON_SERIES": "cartoon/cartoonseries/"
-    },
-    "playlistEndpoints": ["engine/ajax/playlists.php", "engine/ajax/video.php", "engine/ajax/get_playlist.php"]
-  },
-  {
     "name": "UAFLIX",
     "baseUrl": "https://uafix.net/",
     "brandColor": "#FF6600",
@@ -33,7 +11,12 @@
       "description": "#serial-kratko",
       "year": "span.year"
     },
-    "seriesMarkers": ["/serials/", "/anime/", "/dorama/", "/cartoons/"],
+    "seriesMarkers": [
+      "/serials/",
+      "/anime/",
+      "/dorama/",
+      "/cartoons/"
+    ],
     "categoryPaths": {
       "MOVIES": "film/",
       "SERIES": "serials/",

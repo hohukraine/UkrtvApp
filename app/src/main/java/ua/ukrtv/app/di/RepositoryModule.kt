@@ -58,9 +58,10 @@ object RepositoryModule {
     @Provides @Singleton
     fun provideStreamResolvingInteractor(
         streamResolver: ua.ukrtv.app.data.streaming.StreamResolver,
-        providerManager: ua.ukrtv.app.data.providers.ProviderManager
+        providerManager: ua.ukrtv.app.data.providers.ProviderManager,
+        mirrorResolver: ua.ukrtv.app.data.streaming.UakinoMirrorResolver
     ): ua.ukrtv.app.ui.player.StreamResolvingInteractor = ua.ukrtv.app.ui.player.StreamResolvingInteractor(
-        streamResolver, providerManager
+        streamResolver, providerManager, mirrorResolver
     )
 
     @Provides @Singleton

@@ -55,6 +55,7 @@ sealed class ExternalPlayerReturnResult {
     data object Advanced : ExternalPlayerReturnResult()
     data class NotFinished(val positionMs: Long, val durationMs: Long) : ExternalPlayerReturnResult()
     data object NoData : ExternalPlayerReturnResult()
+    data object Retry : ExternalPlayerReturnResult()
     data object Error : ExternalPlayerReturnResult()
 }
 

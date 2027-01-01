@@ -377,7 +377,7 @@ private fun YouTvCard(
     val posterStyle = PosterStyle.forProvider(movie.provider)
 
     // Every shelf (including "Continue watching") keeps a constant 180dp height so all rows
-    // line up, but the width adapts to the provider's poster aspect (UaFix → wide, Uakino →
+    // line up, but the width adapts to the provider's poster aspect (UaFix → wide, other →
     // narrow), so wide and narrow posters each show in their natural proportions.
     val cardW = when {
         large -> YouTv.collectionCardW
@@ -460,7 +460,10 @@ private fun YouTvCard(
             }
 
             movie.provider?.let { p ->
-                val pColor = if (p == "Uakino") Color(0xFFFF6B35) else Color(0xFF4ECDC4)
+                val pColor = when (p) {
+                    "Dopizna" -> Color(0xFF7C4DFF)
+                    else -> Color(0xFF4ECDC4)
+                }
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)

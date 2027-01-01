@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ua.ukrtv.app.data.providers.ProviderManager
 import ua.ukrtv.app.data.streaming.StreamResolver
+import ua.ukrtv.app.data.streaming.UakinoMirrorResolver
 import ua.ukrtv.app.domain.model.Movie
 import ua.ukrtv.app.domain.model.StreamResolutionResult
 import ua.ukrtv.app.util.AppLogger
@@ -17,7 +18,8 @@ sealed class StreamResolutionException(message: String) : Exception(message) {
 
 class StreamResolvingInteractor(
     private val streamResolver: StreamResolver,
-    private val providerManager: ProviderManager
+    private val providerManager: ProviderManager,
+    private val mirrorResolver: UakinoMirrorResolver
 ) {
     suspend fun resolve(
         url: String,
@@ -27,20 +29,46 @@ class StreamResolvingInteractor(
         voiceover: String?,
         isDeep: Boolean = false
     ): StreamResolutionResult? = withContext(Dispatchers.IO) {
-        try {
-            val res = streamResolver.resolve(url, season = season, episode = episode, voiceover = voiceover, isDeep = isDeep)
-            res ?: searchAndResolveOnAlternateProvider(url, title, season, episode, voiceover)
+        var primaryError: Exception? = null
+        val primary = try {
+            streamResolver.resolve(url, season = season, episode = episode, voiceover = voiceover, isDeep = isDeep)
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            primaryError = e
             AppLogger.e("StreamResolvingInteractor", "Resolve failed", e)
-            when {
-                e is java.net.SocketTimeoutException || e.message?.contains("timeout", true) == true ->
-                    throw StreamResolutionException.Network("Мережева помилка: перевірте з'єднання")
-                e.message?.contains("403") == true || e.message?.contains("429") == true ->
-                    throw StreamResolutionException.Blocked("Контент тимчасово недоступний")
-                e.message?.contains("404") == true ->
-                    throw StreamResolutionException.NotFound("Відео не знайдено")
-                else -> null  // невідомі помилки — fallback до "не знайдено"
-            }
+            null
+        }
+        if (primary != null) return@withContext primary
+
+        // uakino.cx is a playback-only mirror: it has the same catalogue but a different
+        // engine/URL scheme, so it is searched by title only after the source page fails.
+        resolveOnMirror(url, title, season, episode)?.let { return@withContext it }
+
+        val alternate = try {
+            searchAndResolveOnAlternateProvider(url, title, season, episode, voiceover)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        }
+        if (alternate != null) return@withContext alternate
+
+        primaryError?.let { throw mapResolveError(it) }
+        null
+    }
+
+    /** Explicit mirror retry used when the embedded player exhausts all resolved streams. */
+    suspend fun resolveOnMirror(
+        originalUrl: String,
+        title: String,
+        season: Int?,
+        episode: Int?
+    ): StreamResolutionResult? = withContext(Dispatchers.IO) {
+        try {
+            mirrorResolver.resolve(originalUrl, title, season, episode)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            AppLogger.w("StreamResolvingInteractor", "Mirror fallback failed: ${e.message}")
+            null
         }
     }
 
@@ -84,6 +112,16 @@ class StreamResolvingInteractor(
         } catch (e: Exception) {
             null
         }
+    }
+
+    private fun mapResolveError(e: Exception): StreamResolutionException = when {
+        e is java.net.SocketTimeoutException || e.message?.contains("timeout", true) == true ->
+            StreamResolutionException.Network("Мережева помилка: перевірте з'єднання")
+        e.message?.contains("403") == true || e.message?.contains("429") == true ->
+            StreamResolutionException.Blocked("Контент тимчасово недоступний")
+        e.message?.contains("404") == true ->
+            StreamResolutionException.NotFound("Відео не знайдено")
+        else -> StreamResolutionException.NotFound("Відео не знайдено")
     }
 
     companion object {

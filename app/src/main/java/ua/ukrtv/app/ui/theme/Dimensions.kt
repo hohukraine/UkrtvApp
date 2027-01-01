@@ -20,7 +20,7 @@ object CardDefaults {
     val wideWidth = 320.dp
     val wideHeight = 180.dp
     
-    // Uakino (poster 2:3)
+    // Poster 2:3
     val posterWidth = 160.dp
     val posterHeight = 240.dp
     val compactWidth = 180.dp
@@ -65,7 +65,7 @@ object DetailDefaults {
     val wideWidth = 400.dp
     val wideHeight = 225.dp
     
-    // Uakino (poster 2:3)
+    // Poster 2:3
     val posterWidth = 230.dp
     val posterHeight = 345.dp
 }
@@ -84,7 +84,7 @@ object PhoneCardDefaults {
     val wideWidth = 240.dp
     val wideHeight = 135.dp
     
-    // Uakino (poster 2:3)
+    // Poster 2:3
     val posterWidth = 120.dp
     val posterHeight = 180.dp
     val compactWidth = 140.dp

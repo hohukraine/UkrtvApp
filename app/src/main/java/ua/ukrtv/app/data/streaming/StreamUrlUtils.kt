@@ -48,9 +48,13 @@ fun inferReferer(url: String): String = when {
     // uakino/uafix referers on some devices even though curl from desktop succeeds).
     url.contains("ashdi.vip") -> "https://ashdi.vip/"
     url.contains("uakino.best") -> "https://uakino.best/"
+    url.contains("zetvideo.net") -> ""
     else -> ""
 }
 
-/** Returns the Referer a player must send for [streamUrl], overriding provider referers for ashdi. */
-fun normalizePlaybackReferer(streamUrl: String, referer: String): String =
-    if (streamUrl.contains("ashdi.vip", ignoreCase = true)) "https://ashdi.vip/" else referer
+/** Returns the Referer a player must send for [streamUrl], overriding provider referers for ashdi and zetvideo. */
+fun normalizePlaybackReferer(streamUrl: String, referer: String): String = when {
+    streamUrl.contains("ashdi.vip", ignoreCase = true) -> "https://ashdi.vip/"
+    streamUrl.contains("zetvideo.net", ignoreCase = true) -> ""
+    else -> referer
+}

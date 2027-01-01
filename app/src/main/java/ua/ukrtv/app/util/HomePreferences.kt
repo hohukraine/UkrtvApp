@@ -76,7 +76,7 @@ class HomePreferences @Inject constructor(
     }
 
     private fun readDefaultProvider(): String {
-        return prefs.getString(KEY_DEFAULT_PROVIDER, "UAFLIX") ?: "UAFLIX"
+        return prefs.getString(KEY_DEFAULT_PROVIDER, "Dopizna") ?: "Dopizna"
     }
 
     companion object {

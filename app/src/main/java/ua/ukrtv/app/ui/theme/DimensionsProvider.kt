@@ -46,6 +46,6 @@ object ProviderSizes {
     }
 
     // "Continue watching" is always presented as a uniform 16:9 landscape tile regardless of
-    // provider, so UaFix wide posters fit fully and Uakino posters center-crop consistently.
+    // provider, so UaFix wide posters fit fully and other posters center-crop consistently.
     fun tvContinueCard(): CardDimensions = CardDimensions(YouTv.collectionCardW, YouTv.vodCardH)
 }

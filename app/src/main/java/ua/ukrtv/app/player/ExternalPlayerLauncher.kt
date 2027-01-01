@@ -118,6 +118,17 @@ class ExternalPlayerLauncher(private val context: Context) {
             if (options.isNotEmpty()) {
                 putExtra("options", options.toTypedArray())
             }
+
+            val headers = mutableListOf<String>()
+            if (config.userAgent.isNotBlank()) {
+                headers.addAll(listOf("User-Agent", config.userAgent))
+            }
+            if (config.referer.isNotBlank()) {
+                headers.addAll(listOf("Referer", config.referer))
+            }
+            if (headers.isNotEmpty()) {
+                putExtra("headers", headers.toTypedArray())
+            }
         }
     }
 

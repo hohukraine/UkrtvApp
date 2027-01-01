@@ -133,8 +133,25 @@ class StreamUrlUtilsTest {
     fun `inferReferer uakino`() = assertEquals("https://uakino.best/", inferReferer("https://uakino.best/stream.m3u8"))
 
     @Test
-    fun `inferReferer ashdi`() = assertEquals("https://uakino.best/", inferReferer("https://ashdi.vip/stream.m3u8"))
+    fun `inferReferer ashdi`() = assertEquals("https://ashdi.vip/", inferReferer("https://ashdi.vip/stream.m3u8"))
+
+    @Test
+    fun `inferReferer zetvideo returns empty`() = assertEquals("", inferReferer("https://zetvideo.net/stream.m3u8"))
 
     @Test
     fun `inferReferer unknown returns empty`() = assertEquals("", inferReferer("https://cdn.example.com/stream.m3u8"))
+
+    // --- normalizePlaybackReferer ---
+
+    @Test
+    fun `normalizePlaybackReferer ashdi returns ashdi origin`() =
+        assertEquals("https://ashdi.vip/", normalizePlaybackReferer("https://ashdi.vip/vid/1.m3u8", "https://uafix.net/"))
+
+    @Test
+    fun `normalizePlaybackReferer zetvideo returns empty referer`() =
+        assertEquals("", normalizePlaybackReferer("https://zetvideo.net/vid/1/index.m3u8", "https://uafix.net/"))
+
+    @Test
+    fun `normalizePlaybackReferer standard returns original referer`() =
+        assertEquals("https://uafix.net/", normalizePlaybackReferer("https://s30.hdvbua.pro/stream.m3u8", "https://uafix.net/"))
 }

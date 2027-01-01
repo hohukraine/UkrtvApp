@@ -117,6 +117,30 @@ class ProviderResolutionStrategyTest {
     }
 
     @Test
+    fun `series fallbacks contain only the requested episode`() = runTest {
+        val source = MediaSource.Series(
+            seasons = listOf(
+                ProviderSeason(1, listOf(
+                    ProviderEpisode(1, "Ep 1", "https://cdn.example.com/s1e1-default.m3u8", voiceover = "Default"),
+                    ProviderEpisode(1, "Ep 1", "https://cdn.example.com/s1e1-ua.m3u8", voiceover = "UA"),
+                    ProviderEpisode(2, "Ep 2", "https://cdn.example.com/s1e2-default.m3u8", voiceover = "Default")
+                ))
+            )
+        )
+        coEvery { streamManager.getStream(any(), any(), any(), any(), any()) } returns source
+
+        val result = strategy.resolve(
+            "https://uakino.best/series.html",
+            ResolutionContext(season = 1, episode = 1)
+        )
+
+        val fallbacks = result!!.fallbackStreams
+        assertEquals("https://cdn.example.com/s1e1-default.m3u8", result.streamUrl)
+        assertTrue(fallbacks.contains("https://cdn.example.com/s1e1-ua.m3u8"))
+        assertFalse(fallbacks.any { it.contains("s1e2") })
+    }
+
+    @Test
     fun `resolve series falls back to first episode when season not found`() = runTest {
         val source = MediaSource.Series(
             seasons = listOf(

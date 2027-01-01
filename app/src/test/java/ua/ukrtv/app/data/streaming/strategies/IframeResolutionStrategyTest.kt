@@ -127,6 +127,21 @@ class IframeResolutionStrategyTest {
     }
 
     @Test
+    fun `resolve matches target season and episode stream`() = runTest {
+        coEvery { htmlHttpClient.getHtml(any(), any()) } returns "<html>data</html>"
+        coEvery { hlsExtractor.extractFromHtml(any()) } returns listOf(
+            HlsExtractor.ExtractResult("https://cdn.example.com/s_1_ep_1.m3u8", StreamType.HLS),
+            HlsExtractor.ExtractResult("https://cdn.example.com/s_1_ep_2.m3u8", StreamType.HLS)
+        )
+
+        val ctx = ResolutionContext(season = 1, episode = 2)
+        val result = strategy.resolve("https://ashdi.vip/embed/123", ctx)
+
+        assertNotNull(result)
+        assertEquals("https://cdn.example.com/s_1_ep_2.m3u8", result!!.streamUrl)
+    }
+
+    @Test
     fun `strategy name is Iframe`() {
         assertEquals("Iframe", strategy.name)
     }

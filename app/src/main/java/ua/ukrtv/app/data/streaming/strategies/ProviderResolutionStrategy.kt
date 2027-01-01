@@ -14,14 +14,14 @@ class ProviderResolutionStrategy @Inject constructor(
     override val name: String = "Provider"
 
     override suspend fun canHandle(url: String, context: ResolutionContext): Boolean {
-        return url.contains("uakino") || url.contains("uafix") || url.contains("uaflix")
+        return url.contains("uakino") || url.contains("uafix") || url.contains("uaflix") || url.contains("dopizna.com")
     }
 
     override suspend fun resolve(url: String, context: ResolutionContext): StreamResolutionResult? {
         val source = streamManager.getStream(url, context.season, context.episode, context.isDeep, context.prefetchedHtml) ?: return null
 
         var streamUrl = source.primaryUrl ?: return null
-        var fallbackUrls = fallbackStreams(source)
+        var fallbackUrls = fallbackStreams(source, context)
 
         if (source is MediaSource.Series && context.season != null) {
             val s = source.seasons.find { it.number == context.season }
@@ -39,7 +39,9 @@ class ProviderResolutionStrategy @Inject constructor(
                 } else {
                     ep.url
                 }
-                fallbackUrls = (s?.episodes?.map { it.url }?.filter { it != streamUrl } ?: emptyList()) + fallbackUrls
+                // Fallback URLs were filtered to this S/E above: another episode is not a
+                // mirror and must never be played with the failed episode's saved position.
+                fallbackUrls = fallbackUrls.filter { it != streamUrl }
             }
         }
 
@@ -62,8 +64,22 @@ class ProviderResolutionStrategy @Inject constructor(
         )
     }
 
-    private fun fallbackStreams(source: MediaSource): List<String> {
-        return source.allUrls
+    private fun fallbackStreams(source: MediaSource, context: ResolutionContext): List<String> {
+        val candidates = if (source is MediaSource.Series && context.season != null) {
+            val season = source.seasons.find { it.number == context.season }
+            if (context.episode != null && season != null) {
+                // Alternative voiceovers of the same episode only.
+                season.voiceovers.flatMap { voiceover ->
+                    voiceover.episodes.filter { it.number == context.episode }.map { it.url }
+                }
+            } else {
+                season?.episodes?.map { it.url }.orEmpty()
+            }
+        } else {
+            source.allUrls
+        }
+
+        return candidates
             .asSequence()
             .filter { it.isNotBlank() && !isForbiddenUrl(it) }
             .distinct()
