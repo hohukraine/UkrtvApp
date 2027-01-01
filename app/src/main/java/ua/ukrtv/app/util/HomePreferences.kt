@@ -13,12 +13,10 @@ import javax.inject.Singleton
 data class HomeLayout(
     val showContinueWatching: Boolean = true,
     val showWatchlist: Boolean = true,
-    val showTrends: Boolean = true,
-    val showMovies: Boolean = false,
-    val showSeries: Boolean = false,
-    val showAnime: Boolean = false,
-    val showCartoons: Boolean = false,
-    val showCartoonSeries: Boolean = false
+    val showMovies: Boolean = true,
+    val showSeries: Boolean = true,
+    val showAnime: Boolean = true,
+    val showCartoons: Boolean = true
 )
 
 @Singleton
@@ -39,12 +37,10 @@ class HomePreferences @Inject constructor(
         prefs.edit()
             .putBoolean(KEY_CONTINUE_WATCHING, layout.showContinueWatching)
             .putBoolean(KEY_WATCHLIST, layout.showWatchlist)
-            .putBoolean(KEY_TRENDS, layout.showTrends)
             .putBoolean(KEY_MOVIES, layout.showMovies)
             .putBoolean(KEY_SERIES, layout.showSeries)
             .putBoolean(KEY_ANIME, layout.showAnime)
             .putBoolean(KEY_CARTOONS, layout.showCartoons)
-            .putBoolean(KEY_CARTOON_SERIES, layout.showCartoonSeries)
             .apply()
         _layout.value = layout
     }
@@ -66,29 +62,25 @@ class HomePreferences @Inject constructor(
         return HomeLayout(
             showContinueWatching = prefs.getBoolean(KEY_CONTINUE_WATCHING, true),
             showWatchlist = prefs.getBoolean(KEY_WATCHLIST, true),
-            showTrends = prefs.getBoolean(KEY_TRENDS, true),
-            showMovies = prefs.getBoolean(KEY_MOVIES, false),
-            showSeries = prefs.getBoolean(KEY_SERIES, false),
-            showAnime = prefs.getBoolean(KEY_ANIME, false),
-            showCartoons = prefs.getBoolean(KEY_CARTOONS, false),
-            showCartoonSeries = prefs.getBoolean(KEY_CARTOON_SERIES, false)
+            showMovies = prefs.getBoolean(KEY_MOVIES, true),
+            showSeries = prefs.getBoolean(KEY_SERIES, true),
+            showAnime = prefs.getBoolean(KEY_ANIME, true),
+            showCartoons = prefs.getBoolean(KEY_CARTOONS, true)
         )
     }
 
     private fun readDefaultProvider(): String {
-        return prefs.getString(KEY_DEFAULT_PROVIDER, "Dopizna") ?: "Dopizna"
+        return prefs.getString(KEY_DEFAULT_PROVIDER, "Both") ?: "Both"
     }
 
     companion object {
         private const val KEY_DEFAULT_PROVIDER = "default_provider"
         private const val KEY_CONTINUE_WATCHING = "show_continue_watching"
         private const val KEY_WATCHLIST = "show_watchlist"
-        private const val KEY_TRENDS = "show_trends"
         private const val KEY_MOVIES = "show_movies"
         private const val KEY_SERIES = "show_series"
         private const val KEY_ANIME = "show_anime"
         private const val KEY_CARTOONS = "show_cartoons"
-        private const val KEY_CARTOON_SERIES = "show_cartoon_series"
         private const val KEY_SKIPPED_VERSION = "skipped_version"
     }
 }

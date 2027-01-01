@@ -169,7 +169,7 @@ class ContentRepository @Inject constructor(
 
                     val providerName = when {
                         pUrl.contains("uaflix") || pUrl.contains("uafix") -> "UAFLIX"
-                        else -> "Uakino"
+                        else -> "Dopizna"
                     }
 
                     Movie(

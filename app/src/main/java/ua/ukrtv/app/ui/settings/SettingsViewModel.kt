@@ -132,7 +132,9 @@ class SettingsViewModel @Inject constructor(
 
     fun setDefaultProvider(providerId: String) {
         homePreferences.setDefaultProvider(providerId)
-        providerManager.setActiveProvider(providerId)
+        if (!providerId.equals("Both", ignoreCase = true)) {
+            providerManager.setActiveProvider(providerId)
+        }
     }
 
     fun checkForUpdates(autoDownload: Boolean = false) {

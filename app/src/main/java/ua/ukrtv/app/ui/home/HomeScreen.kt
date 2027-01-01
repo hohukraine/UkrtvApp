@@ -6,76 +6,41 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
+import androidx.tv.material3.ExperimentalTvMaterial3Api
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ua.ukrtv.app.domain.model.Movie
-import ua.ukrtv.app.ui.theme.Background
-import ua.ukrtv.app.ui.theme.LocalFormFactor
-import ua.ukrtv.app.ui.theme.FormFactor
-import ua.ukrtv.app.ui.theme.Shapes
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import ua.ukrtv.app.domain.model.Top200Movie
+import ua.ukrtv.app.ui.home.components.*
+import ua.ukrtv.app.ui.theme.*
 import ua.ukrtv.app.util.DeviceClass
 import ua.ukrtv.app.util.maxPostersPerRow
-import ua.ukrtv.app.ui.home.components.BottomNavBar
-import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.Text as TvText
-import androidx.tv.material3.Button as TvButton
-import androidx.tv.material3.ButtonDefaults as TvButtonDefaults
-import ua.ukrtv.app.ui.home.components.ContentRow
-import ua.ukrtv.app.ui.home.components.HomeSectionUi
-import ua.ukrtv.app.ui.home.components.MainSectionRow
-import ua.ukrtv.app.ui.home.components.YouTvFocusInfoPanel
-import ua.ukrtv.app.ui.home.components.YouTvMovieHero
-import ua.ukrtv.app.ui.home.components.YouTvTop200Hero
-import ua.ukrtv.app.ui.home.components.PhoneHeroSection
-import ua.ukrtv.app.ui.home.components.Top200SignatureHero
-import ua.ukrtv.app.ui.home.components.TopBar
-import ua.ukrtv.app.ui.home.components.LogoLockup
-import ua.ukrtv.app.ui.home.components.ProviderChip
-import ua.ukrtv.app.ui.home.components.SearchAction
-import ua.ukrtv.app.ui.home.components.HomeBackground
-import ua.ukrtv.app.ui.theme.*
-import ua.ukrtv.app.ui.theme.PosterStyle
-import ua.ukrtv.app.ui.theme.ProviderSizes
-import ua.ukrtv.app.ui.home.components.TrendsTrailingButton
-import ua.ukrtv.app.util.HomeLayout
-private const val FOCUS_RESTORE_WINDOW_MS = 10_000L
+
+private const val FOCUS_RESTORE_WINDOW_MS = 1200L
 
 @Composable
 fun HomeScreen(
@@ -89,7 +54,7 @@ fun HomeScreen(
     onTop200Click: () -> Unit,
     onTop200ItemClick: (Top200Movie) -> Unit,
     onSeeAllTrendsClick: () -> Unit,
-    onSeeAllCategoryClick: (String) -> Unit,
+    onSeeAllCategoryClick: (String, String?) -> Unit,
     onSettingsClick: () -> Unit,
     onUpdateClick: () -> Unit = onSettingsClick,
     onHomeContentReady: () -> Unit = {}
@@ -115,7 +80,7 @@ private fun TvHomeScreen(
     onTop200Click: () -> Unit,
     onTop200ItemClick: (Top200Movie) -> Unit,
     onSeeAllTrendsClick: () -> Unit,
-    onSeeAllCategoryClick: (String) -> Unit,
+    onSeeAllCategoryClick: (String, String?) -> Unit,
     onSettingsClick: () -> Unit,
     onHomeContentReady: () -> Unit,
     onUpdateClick: () -> Unit
@@ -141,11 +106,9 @@ private fun TvHomeScreen(
     }
 
     val providerColor = remember(configState.brandColor) { Color(configState.brandColor) }
-    val heroWatchButtonFocusRequester = remember { FocusRequester() }
     val context = LocalContext.current
 
     var activeBannerMovie by remember { mutableStateOf<Top200Movie?>(null) }
-    // Initialize when banners become available
     LaunchedEffect(heroState.top200Banners.firstOrNull()) {
         if (heroState.top200Banners.isNotEmpty() && activeBannerMovie == null) {
             activeBannerMovie = heroState.top200Banners.first()
@@ -177,76 +140,61 @@ private fun TvHomeScreen(
                     )
                 )
             }
-            if (configState.homeLayout.showTrends && (mainState.homeTrending.isNotEmpty() || mainState.isLoading)) {
-                add(
-                    HomeSectionUi(
-                        id = "trending",
-                        title = configState.trendingLabel,
-                        items = mainState.homeTrending.take(maxItems),
-                        isLoading = mainState.isLoading,
-                        useLargeCards = false
+
+            // Add categories for both providers (Dopizna & UAFLIX)
+            categoriesState.providerCategoriesList.forEach { pc ->
+                if (configState.homeLayout.showMovies && (pc.movies.isNotEmpty() || categoriesState.isLoading)) {
+                    add(
+                        HomeSectionUi(
+                            id = "movies_${pc.providerName}",
+                            title = "Фільми (${pc.providerName})",
+                            items = pc.movies.take(maxItems),
+                            isLoading = categoriesState.isLoading,
+                            categoryKey = "movies",
+                            providerName = pc.providerName
+                        )
                     )
-                )
-            }
-            if (configState.homeLayout.showMovies && (categoriesState.categoryMovies.isNotEmpty() || categoriesState.isLoading)) {
-                add(
-                    HomeSectionUi(
-                        id = "category_movies",
-                        title = "Фільми",
-                        items = categoriesState.categoryMovies.take(maxItems),
-                        isLoading = categoriesState.isLoading,
-                        categoryKey = "movies"
+                }
+                if (configState.homeLayout.showSeries && (pc.series.isNotEmpty() || categoriesState.isLoading)) {
+                    add(
+                        HomeSectionUi(
+                            id = "series_${pc.providerName}",
+                            title = "Серіали (${pc.providerName})",
+                            items = pc.series.take(maxItems),
+                            isLoading = categoriesState.isLoading,
+                            categoryKey = "series",
+                            providerName = pc.providerName
+                        )
                     )
-                )
-            }
-            if (configState.homeLayout.showSeries && (categoriesState.categorySeries.isNotEmpty() || categoriesState.isLoading)) {
-                add(
-                    HomeSectionUi(
-                        id = "category_series",
-                        title = "Серіали",
-                        items = categoriesState.categorySeries.take(maxItems),
-                        isLoading = categoriesState.isLoading,
-                        categoryKey = "series"
+                }
+                if (configState.homeLayout.showAnime && (pc.anime.isNotEmpty() || categoriesState.isLoading)) {
+                    add(
+                        HomeSectionUi(
+                            id = "anime_${pc.providerName}",
+                            title = "Аніме (${pc.providerName})",
+                            items = pc.anime.take(maxItems),
+                            isLoading = categoriesState.isLoading,
+                            categoryKey = "anime",
+                            providerName = pc.providerName
+                        )
                     )
-                )
-            }
-            if (configState.homeLayout.showAnime && (categoriesState.categoryAnime.isNotEmpty() || categoriesState.isLoading)) {
-                add(
-                    HomeSectionUi(
-                        id = "category_anime",
-                        title = "Аніме",
-                        items = categoriesState.categoryAnime.take(maxItems),
-                        isLoading = categoriesState.isLoading,
-                        categoryKey = "anime"
+                }
+                if (configState.homeLayout.showCartoons && (pc.cartoons.isNotEmpty() || categoriesState.isLoading)) {
+                    add(
+                        HomeSectionUi(
+                            id = "cartoons_${pc.providerName}",
+                            title = "Мультфільми (${pc.providerName})",
+                            items = pc.cartoons.take(maxItems),
+                            isLoading = categoriesState.isLoading,
+                            categoryKey = "cartoons",
+                            providerName = pc.providerName
+                        )
                     )
-                )
-            }
-            if (configState.homeLayout.showCartoons && (categoriesState.categoryCartoons.isNotEmpty() || categoriesState.isLoading)) {
-                add(
-                    HomeSectionUi(
-                        id = "category_cartoons",
-                        title = "Мультфільми",
-                        items = categoriesState.categoryCartoons.take(maxItems),
-                        isLoading = categoriesState.isLoading,
-                        categoryKey = "cartoons"
-                    )
-                )
-            }
-            if (configState.homeLayout.showCartoonSeries && (categoriesState.categoryCartoonSeries.isNotEmpty() || categoriesState.isLoading)) {
-                add(
-                    HomeSectionUi(
-                        id = "category_cartoon_series",
-                        title = "Мультсеріали",
-                        items = categoriesState.categoryCartoonSeries.take(maxItems),
-                        isLoading = categoriesState.isLoading,
-                        categoryKey = "cartoon_series"
-                    )
-                )
+                }
             }
         }
     }
 
-    // Focus restore after returning from another screen: preselect the section holding it.
     val restoreTarget = remember { focusedMovie }
     var restoreWindowOpen by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
@@ -266,7 +214,6 @@ private fun TvHomeScreen(
     }
 
     var rowHasFocus by remember { mutableStateOf(false) }
-    // Debounced backdrop: short delay to avoid thrashing during fast D-pad scrolling.
     var debouncedFocusedMovie by remember { mutableStateOf<Movie?>(null) }
     var debouncedFocusColor by remember { mutableStateOf(Color.Unspecified) }
     LaunchedEffect(rowHasFocus, focusedMovie, focusColor) {
@@ -280,8 +227,7 @@ private fun TvHomeScreen(
             debouncedFocusColor = Color.Unspecified
         }
     }
-    // YouTV transition: once a section row takes focus the banner fades away entirely and
-    // the background becomes the focused poster's full-bleed backdrop.
+
     val heroAlpha by animateFloatAsState(
         targetValue = if (rowHasFocus) 0f else 1f,
         animationSpec = tween(0),
@@ -319,12 +265,7 @@ private fun TvHomeScreen(
                             .padding(16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        TvText(
-                            "Відсутнє підключення до мережі. Відображення кешованих даних.",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("⚠ Немає підключення до інтернету", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -333,93 +274,22 @@ private fun TvHomeScreen(
                         .fillMaxWidth()
                         .weight(1f)
                         .clipToBounds()
-                        .padding(top = 12.dp)
                 ) {
-                    if (heroState.top200Banners.isNotEmpty()) {
-                        YouTvTop200Hero(
-                            items = heroState.top200Banners,
-                            brandColor = providerColor,
-                            onItemClick = onTop200ItemClick,
-                            onItemLongClick = { onTop200Click() },
-                            onActiveMovieChange = { movie -> activeBannerMovie = movie },
-                            watchButtonFocusRequester = heroWatchButtonFocusRequester,
-                            modifier = Modifier
-                                .graphicsLayer { alpha = heroAlpha }
-                        )
-                    } else if (heroState.bannerMovies.isNotEmpty()) {
-                        YouTvMovieHero(
-                            items = heroState.bannerMovies,
-                            brandColor = providerColor,
-                            onWatchClick = onMovieClick,
-                            onActiveColorChange = { viewModel.provideFocusColor(Color(it)) },
-                            watchButtonFocusRequester = heroWatchButtonFocusRequester,
-                            modifier = Modifier
-                                .graphicsLayer { alpha = heroAlpha }
-                        )
-                    }
-
-                    // YouTV keeps its info widget visible while a row is focused — it just
-                    // repoints at the focused card (title/pill/meta/description, no button).
-                    // Fallback to the section's first item so the spot is never empty.
-                    val infoPanelMovie = focusedMovie
-                        ?: if (rowHasFocus) {
-                            sections.getOrNull(activeIndex.coerceIn(0, sections.lastIndex))?.items?.firstOrNull()
-                        } else {
-                            activeBannerMovie?.let { b ->
-                                Movie(
-                                    id = b.uaflixUrl.ifBlank { b.uakinoUrl }.ifBlank { b.title },
-                                    title = b.title,
-                                    poster = b.posterUrl,
-                                    pageUrl = b.uaflixUrl.ifBlank { b.uakinoUrl },
-                                    year = b.year.toIntOrNull(),
-                                    genres = b.genres,
-                                    duration = if (b.year.isNotBlank()) b.year else null,
-                                    description = b.comment.ifBlank { b.originalTitle },
-                                    provider = if (b.uaflixUrl.isNotBlank()) "uaflix" else null
-                                )
-                            } ?: heroState.top200Banners.firstOrNull()?.let { b ->
-                                Movie(
-                                    id = b.uaflixUrl.ifBlank { b.uakinoUrl }.ifBlank { b.title },
-                                    title = b.title,
-                                    poster = b.posterUrl,
-                                    pageUrl = b.uaflixUrl.ifBlank { b.uakinoUrl },
-                                    year = b.year.toIntOrNull(),
-                                    genres = b.genres,
-                                    duration = if (b.year.isNotBlank()) b.year else null,
-                                    description = b.comment.ifBlank { b.originalTitle },
-                                    provider = if (b.uaflixUrl.isNotBlank()) "uaflix" else null
-                                )
-                            } ?: sections.getOrNull(activeIndex.coerceIn(0, sections.lastIndex))?.items?.firstOrNull()
-                        }
-                    infoPanelMovie?.let { movie ->
-                        YouTvFocusInfoPanel(
-                            movie = movie,
-                            brandColor = providerColor,
-                            modifier = Modifier.graphicsLayer { alpha = 1f - heroAlpha }
-                        )
-                    }
-                }
-
-                if (!mainState.isLoading && mainState.gridError != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = GridDefaults.horizontalPadding, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TvText(
-                            "Помилка завантаження:\n${mainState.gridError}",
-                            color = Color.White.copy(alpha = 0.6f)
-                        )
-                        TvButton(
-                            onClick = { viewModel.retryGrid() },
-                            colors = TvButtonDefaults.colors(
-                                containerColor = providerColor,
-                                contentColor = Color.White
+                    Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
+                        if (heroState.top200Banners.isNotEmpty()) {
+                            YouTvTop200Hero(
+                                items = heroState.top200Banners,
+                                brandColor = providerColor,
+                                onItemClick = { m -> onTop200ItemClick(m) },
+                                onActiveMovieChange = { activeBannerMovie = it }
                             )
-                        ) {
-                            TvText("Спробувати знову", fontWeight = FontWeight.Bold)
+                        } else {
+                            YouTvMovieHero(
+                                items = heroState.bannerMovies,
+                                brandColor = providerColor,
+                                onWatchClick = { m -> onContinueWatchingClick(m) },
+                                onActiveColorChange = null
+                            )
                         }
                     }
                 }
@@ -438,9 +308,8 @@ private fun TvHomeScreen(
                         onItemFocused = { viewModel.onMovieFocused(it, context) },
                         onSeeAllClick = { section ->
                             when {
-                                section.id == "trending" -> onSeeAllTrendsClick()
-                                section.id == "watchlist" -> onSeeAllCategoryClick("watchlist")
-                                section.categoryKey != null -> onSeeAllCategoryClick(section.categoryKey)
+                                section.id == "watchlist" -> onSeeAllCategoryClick("watchlist", null)
+                                section.categoryKey != null -> onSeeAllCategoryClick(section.categoryKey, section.providerName)
                             }
                         },
                         restoreMovie = restoreTarget,
@@ -458,15 +327,7 @@ private fun TvHomeScreen(
             AlertDialog(
                 onDismissRequest = { viewModel.skipUpdate(info.versionCode) },
                 title = { Text("Доступна нова версія ${info.versionName}") },
-                text = {
-                    Column {
-                        Text(info.changelog)
-                        if (info.versionCode > ua.ukrtv.app.BuildConfig.VERSION_CODE + 5) {
-                            Spacer(Modifier.height(8.dp))
-                            Text("Рекомендується термінове оновлення!", color = Color.Red, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                },
+                text = { Text(info.changelog) },
                 confirmButton = {
                     Button(
                         onClick = { onUpdateClick() },
@@ -477,35 +338,32 @@ private fun TvHomeScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { viewModel.skipUpdate(info.versionCode) }) {
-                        Text("Пізніше", color = Color.White.copy(alpha = 0.6f))
+                        Text("Пропустити")
                     }
                 },
                 containerColor = Background,
                 titleContentColor = Color.White,
-                textContentColor = Color.White.copy(alpha = 0.8f),
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-                modifier = Modifier.widthIn(max = 500.dp)
+                textContentColor = Color.White.copy(alpha = 0.8f)
             )
         }
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun PhoneHomeScreen(
-    viewModel: HomeViewModel = hiltViewModel(),
-    sharedTransitionScope: SharedTransitionScope? = null,
-    animatedContentScope: AnimatedContentScope? = null,
+    viewModel: HomeViewModel,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedContentScope: AnimatedContentScope?,
     onMovieClick: (Movie) -> Unit,
-    onContinueWatchingClick: (Movie) -> Unit = onMovieClick,
+    onContinueWatchingClick: (Movie) -> Unit,
     onSearchClick: () -> Unit,
-    onSearchQueryClick: (String) -> Unit = { onSearchClick() },
+    onSearchQueryClick: (String) -> Unit,
     onTop200Click: () -> Unit,
-    onSettingsClick: () -> Unit = {},
-    onSeeAllTrendsClick: () -> Unit = {},
-    onSeeAllCategoryClick: (String) -> Unit = {},
-    onHomeContentReady: () -> Unit = {},
-    onUpdateClick: () -> Unit = onSettingsClick
+    onSettingsClick: () -> Unit,
+    onSeeAllTrendsClick: () -> Unit,
+    onSeeAllCategoryClick: (String, String?) -> Unit,
+    onHomeContentReady: () -> Unit,
+    onUpdateClick: () -> Unit
 ) {
     val gridState = rememberLazyListState()
     val density = LocalDensity.current
@@ -531,12 +389,6 @@ private fun PhoneHomeScreen(
     val maxItems = deviceClass.maxPostersPerRow()
     val continueWatching = remember(mainState.continueWatching, maxItems) { mainState.continueWatching.take(maxItems) }
     val watchlist = remember(mainState.watchlist, maxItems) { mainState.watchlist.take(maxItems) }
-    val homeTrending = remember(mainState.homeTrending, maxItems) { mainState.homeTrending.take(maxItems) }
-    val categoryMovies = remember(categoriesState.categoryMovies, maxItems) { categoriesState.categoryMovies.take(maxItems) }
-    val categorySeries = remember(categoriesState.categorySeries, maxItems) { categoriesState.categorySeries.take(maxItems) }
-    val categoryAnime = remember(categoriesState.categoryAnime, maxItems) { categoriesState.categoryAnime.take(maxItems) }
-    val categoryCartoons = remember(categoriesState.categoryCartoons, maxItems) { categoriesState.categoryCartoons.take(maxItems) }
-    val categoryCartoonSeries = remember(categoriesState.categoryCartoonSeries, maxItems) { categoriesState.categoryCartoonSeries.take(maxItems) }
     val scope = rememberCoroutineScope()
 
     val screenHeightDp = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
@@ -558,7 +410,7 @@ private fun PhoneHomeScreen(
                     scope.launch { gridState.animateScrollToItem(0) }
                 },
                 onSearchClick = onSearchClick,
-                onMyListClick = { onSeeAllCategoryClick("watchlist") },
+                onMyListClick = { onSeeAllCategoryClick("watchlist", null) },
                 onSettingsClick = onSettingsClick
             )
         },
@@ -572,7 +424,6 @@ private fun PhoneHomeScreen(
                     .background(Background)
                     .statusBarsPadding()
             ) {
-                // TopBar dock: UKRTV logo + provider chip + Search (settings live in bottom nav)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -607,12 +458,10 @@ private fun PhoneHomeScreen(
                     onRefresh = { viewModel.retryGrid() },
                     modifier = Modifier.weight(1f)
                 ) {
-                    // Scrollable content — fills remaining space below header
                     LazyColumn(
                         state = gridState,
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        // Hero section (Top 200 carousel)
                         item(key = "hero", contentType = "hero") {
                             if (heroState.top200Banners.isNotEmpty()) {
                                 PhoneHeroSection(
@@ -637,7 +486,6 @@ private fun PhoneHomeScreen(
                             }
                         }
 
-                        // Content rows
                         if (configState.homeLayout.showContinueWatching && (continueWatching.isNotEmpty() || mainState.isLoading)) {
                             item(key = "continue", contentType = "content_row") {
                                 ContentRow("Продовжити перегляд", continueWatching, providerColor, onContinueWatchingClick, isLoading = mainState.isLoading, sharedTransitionScope = sharedTransitionScope, animatedContentScope = animatedContentScope, providerHint = configState.currentProviderId)
@@ -650,186 +498,119 @@ private fun PhoneHomeScreen(
                             }
                         }
 
-                        if (configState.homeLayout.showTrends && (homeTrending.isNotEmpty() || mainState.isLoading)) {
-                            item(key = "trending", contentType = "content_row") {
-                                val provider = homeTrending.firstOrNull()?.provider ?: configState.currentProviderId
-                                val posterStyle = PosterStyle.forProvider(provider)
-                                val phoneDims = ProviderSizes.phoneCard(posterStyle)
+                        // Render categories for both providers (Dopizna & UAFLIX)
+                        categoriesState.providerCategoriesList.forEach { pc ->
+                            val movies = pc.movies.take(maxItems)
+                            val series = pc.series.take(maxItems)
+                            val anime = pc.anime.take(maxItems)
+                            val cartoons = pc.cartoons.take(maxItems)
 
-                                ContentRow(
-                                    configState.trendingLabel,
-                                    homeTrending,
-                                    providerColor,
-                                    onMovieClick,
-                                    useLargeCards = true,
-                                    isLoading = mainState.isLoading,
-                                    sharedTransitionScope = sharedTransitionScope,
-                                    animatedContentScope = animatedContentScope,
-                                    providerHint = configState.currentProviderId,
-                                    trailingContent = {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(phoneDims.width)
-                                                .height(phoneDims.height)
-                                                .clip(Shapes.card)
-                                                .background(Color.White.copy(alpha = 0.08f))
-                                                .clickable { onSeeAllTrendsClick() },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                                contentDescription = "Усі тренди",
-                                                tint = Color.White.copy(alpha = 0.6f),
-                                                modifier = Modifier.size(28.dp)
-                                            )
+                            if (configState.homeLayout.showMovies && (movies.isNotEmpty() || categoriesState.isLoading)) {
+                                item(key = "movies_${pc.providerName}", contentType = "content_row") {
+                                    val posterStyle = PosterStyle.forProvider(pc.providerName)
+                                    val phoneDims = ProviderSizes.phoneCard(posterStyle)
+                                    ContentRow(
+                                        "Фільми (${pc.providerName})", movies, providerColor, onMovieClick,
+                                        isLoading = categoriesState.isLoading,
+                                        sharedTransitionScope = sharedTransitionScope,
+                                        animatedContentScope = animatedContentScope,
+                                        providerHint = pc.providerName,
+                                        trailingContent = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(phoneDims.width)
+                                                    .height(phoneDims.height)
+                                                    .clip(Shapes.card)
+                                                    .background(Color.White.copy(alpha = 0.08f))
+                                                    .clickable { onSeeAllCategoryClick("movies", pc.providerName) },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Усі фільми", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
-                        }
 
-                        if (configState.homeLayout.showMovies && (categoryMovies.isNotEmpty() || categoriesState.isLoading)) {
-                            item(key = "cat_movies", contentType = "content_row") {
-                                val provider = categoryMovies.firstOrNull()?.provider ?: configState.currentProviderId
-                                val posterStyle = PosterStyle.forProvider(provider)
-                                val phoneDims = ProviderSizes.phoneCard(posterStyle)
-                                
-                                ContentRow(
-                                    "Фільми", categoryMovies, providerColor, onMovieClick,
-                                    isLoading = categoriesState.isLoading,
-                                    sharedTransitionScope = sharedTransitionScope,
-                                    animatedContentScope = animatedContentScope,
-                                    providerHint = configState.currentProviderId,
-                                    trailingContent = {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(phoneDims.width)
-                                                .height(phoneDims.height)
-                                                .clip(Shapes.card)
-                                                .background(Color.White.copy(alpha = 0.08f))
-                                                .clickable { onSeeAllCategoryClick("movies") },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Усі фільми", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
+                            if (configState.homeLayout.showSeries && (series.isNotEmpty() || categoriesState.isLoading)) {
+                                item(key = "series_${pc.providerName}", contentType = "content_row") {
+                                    val posterStyle = PosterStyle.forProvider(pc.providerName)
+                                    val phoneDims = ProviderSizes.phoneCard(posterStyle)
+                                    ContentRow(
+                                        "Серіали (${pc.providerName})", series, providerColor, onMovieClick,
+                                        isLoading = categoriesState.isLoading,
+                                        sharedTransitionScope = sharedTransitionScope,
+                                        animatedContentScope = animatedContentScope,
+                                        providerHint = pc.providerName,
+                                        trailingContent = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(phoneDims.width)
+                                                    .height(phoneDims.height)
+                                                    .clip(Shapes.card)
+                                                    .background(Color.White.copy(alpha = 0.08f))
+                                                    .clickable { onSeeAllCategoryClick("series", pc.providerName) },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Усі серіали", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
-                        }
 
-                        if (configState.homeLayout.showSeries && (categorySeries.isNotEmpty() || categoriesState.isLoading)) {
-                            item(key = "cat_series", contentType = "content_row") {
-                                val provider = categorySeries.firstOrNull()?.provider ?: configState.currentProviderId
-                                val posterStyle = PosterStyle.forProvider(provider)
-                                val phoneDims = ProviderSizes.phoneCard(posterStyle)
-                                
-                                ContentRow(
-                                    "Серіали", categorySeries, providerColor, onMovieClick,
-                                    isLoading = categoriesState.isLoading,
-                                    sharedTransitionScope = sharedTransitionScope,
-                                    animatedContentScope = animatedContentScope,
-                                    providerHint = configState.currentProviderId,
-                                    trailingContent = {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(phoneDims.width)
-                                                .height(phoneDims.height)
-                                                .clip(Shapes.card)
-                                                .background(Color.White.copy(alpha = 0.08f))
-                                                .clickable { onSeeAllCategoryClick("series") },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Усі серіали", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
+                            if (configState.homeLayout.showAnime && (anime.isNotEmpty() || categoriesState.isLoading)) {
+                                item(key = "anime_${pc.providerName}", contentType = "content_row") {
+                                    val posterStyle = PosterStyle.forProvider(pc.providerName)
+                                    val phoneDims = ProviderSizes.phoneCard(posterStyle)
+                                    ContentRow(
+                                        "Аніме (${pc.providerName})", anime, providerColor, onMovieClick,
+                                        isLoading = categoriesState.isLoading,
+                                        sharedTransitionScope = sharedTransitionScope,
+                                        animatedContentScope = animatedContentScope,
+                                        providerHint = pc.providerName,
+                                        trailingContent = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(phoneDims.width)
+                                                    .height(phoneDims.height)
+                                                    .clip(Shapes.card)
+                                                    .background(Color.White.copy(alpha = 0.08f))
+                                                    .clickable { onSeeAllCategoryClick("anime", pc.providerName) },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Усе аніме", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
-                        }
 
-                        if (configState.homeLayout.showAnime && (categoryAnime.isNotEmpty() || categoriesState.isLoading)) {
-                            item(key = "cat_anime", contentType = "content_row") {
-                                val provider = categoryAnime.firstOrNull()?.provider ?: configState.currentProviderId
-                                val posterStyle = PosterStyle.forProvider(provider)
-                                val phoneDims = ProviderSizes.phoneCard(posterStyle)
-                                
-                                ContentRow(
-                                    "Аніме", categoryAnime, providerColor, onMovieClick,
-                                    isLoading = categoriesState.isLoading,
-                                    sharedTransitionScope = sharedTransitionScope,
-                                    animatedContentScope = animatedContentScope,
-                                    providerHint = configState.currentProviderId,
-                                    trailingContent = {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(phoneDims.width)
-                                                .height(phoneDims.height)
-                                                .clip(Shapes.card)
-                                                .background(Color.White.copy(alpha = 0.08f))
-                                                .clickable { onSeeAllCategoryClick("anime") },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Усе аніме", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
+                            if (configState.homeLayout.showCartoons && (cartoons.isNotEmpty() || categoriesState.isLoading)) {
+                                item(key = "cartoons_${pc.providerName}", contentType = "content_row") {
+                                    val posterStyle = PosterStyle.forProvider(pc.providerName)
+                                    val phoneDims = ProviderSizes.phoneCard(posterStyle)
+                                    ContentRow(
+                                        "Мультфільми (${pc.providerName})", cartoons, providerColor, onMovieClick,
+                                        isLoading = categoriesState.isLoading,
+                                        sharedTransitionScope = sharedTransitionScope,
+                                        animatedContentScope = animatedContentScope,
+                                        providerHint = pc.providerName,
+                                        trailingContent = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(phoneDims.width)
+                                                    .height(phoneDims.height)
+                                                    .clip(Shapes.card)
+                                                    .background(Color.White.copy(alpha = 0.08f))
+                                                    .clickable { onSeeAllCategoryClick("cartoons", pc.providerName) },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Усі мультфільми", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
+                                            }
                                         }
-                                    }
-                                )
-                            }
-                        }
-
-                        if (configState.homeLayout.showCartoons && (categoryCartoons.isNotEmpty() || categoriesState.isLoading)) {
-                            item(key = "cat_cartoons", contentType = "content_row") {
-                                val provider = categoryCartoons.firstOrNull()?.provider ?: configState.currentProviderId
-                                val posterStyle = PosterStyle.forProvider(provider)
-                                val phoneDims = ProviderSizes.phoneCard(posterStyle)
-                                
-                                ContentRow(
-                                    "Мультфільми", categoryCartoons, providerColor, onMovieClick,
-                                    isLoading = categoriesState.isLoading,
-                                    sharedTransitionScope = sharedTransitionScope,
-                                    animatedContentScope = animatedContentScope,
-                                    providerHint = configState.currentProviderId,
-                                    trailingContent = {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(phoneDims.width)
-                                                .height(phoneDims.height)
-                                                .clip(Shapes.card)
-                                                .background(Color.White.copy(alpha = 0.08f))
-                                                .clickable { onSeeAllCategoryClick("cartoons") },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Усі мультфільми", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
-                                        }
-                                    }
-                                )
-                            }
-                        }
-
-                        if (configState.homeLayout.showCartoonSeries && (categoryCartoonSeries.isNotEmpty() || categoriesState.isLoading)) {
-                            item(key = "cat_cartoon_series", contentType = "content_row") {
-                                val provider = categoryCartoonSeries.firstOrNull()?.provider ?: configState.currentProviderId
-                                val posterStyle = PosterStyle.forProvider(provider)
-                                val phoneDims = ProviderSizes.phoneCard(posterStyle)
-                                
-                                ContentRow(
-                                    "Мультсеріали", categoryCartoonSeries, providerColor, onMovieClick,
-                                    isLoading = categoriesState.isLoading,
-                                    sharedTransitionScope = sharedTransitionScope,
-                                    animatedContentScope = animatedContentScope,
-                                    providerHint = configState.currentProviderId,
-                                    trailingContent = {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(phoneDims.width)
-                                                .height(phoneDims.height)
-                                                .clip(Shapes.card)
-                                                .background(Color.White.copy(alpha = 0.08f))
-                                                .clickable { onSeeAllCategoryClick("cartoon_series") },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Усі мультсеріали", tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
-                                        }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
 
@@ -863,7 +644,7 @@ private fun PhoneHomeScreen(
                             }
                         }
 
-                        if (!mainState.isLoading && mainState.gridError == null && continueWatching.isEmpty() && watchlist.isEmpty() && homeTrending.isEmpty()) {
+                        if (!mainState.isLoading && mainState.gridError == null && continueWatching.isEmpty() && watchlist.isEmpty()) {
                             item(contentType = "empty") {
                                 Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -872,7 +653,7 @@ private fun PhoneHomeScreen(
                                             contentDescription = null,
                                             tint = Color.White.copy(alpha = 0.3f),
                                             modifier = Modifier.size(64.dp)
-                                        )
+                                )
                                         Spacer(modifier = Modifier.height(12.dp))
                                         Text(
                                             text = "Нічого не знайдено",

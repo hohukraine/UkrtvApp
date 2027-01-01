@@ -18,6 +18,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ua.ukrtv.app.data.providers.ProviderManager
 import ua.ukrtv.app.data.providers.ContentCategory
 import ua.ukrtv.app.data.repository.ContentRepository
@@ -45,18 +46,21 @@ class HomeViewModel @Inject constructor(
     data class HomeMainState(
         val isLoading: Boolean = true,
         val gridError: String? = null,
-        val homeTrending: List<Movie> = emptyList(),
         val continueWatching: List<Movie> = emptyList(),
         val watchlist: List<Movie> = emptyList(),
     )
 
+    data class ProviderCategories(
+        val providerName: String,
+        val movies: List<Movie>,
+        val series: List<Movie>,
+        val anime: List<Movie>,
+        val cartoons: List<Movie>
+    )
+
     data class HomeCategoriesState(
         val isLoading: Boolean = true,
-        val categoryMovies: List<Movie> = emptyList(),
-        val categorySeries: List<Movie> = emptyList(),
-        val categoryAnime: List<Movie> = emptyList(),
-        val categoryCartoons: List<Movie> = emptyList(),
-        val categoryCartoonSeries: List<Movie> = emptyList(),
+        val providerCategoriesList: List<ProviderCategories> = emptyList(),
     )
 
     data class HomeHeroState(
@@ -68,7 +72,6 @@ class HomeViewModel @Inject constructor(
         val isOnline: Boolean = true,
         val brandColor: Long = 0xFF6E85B7,
         val currentProviderId: String = "",
-        val trendingLabel: String = "Тренди",
         val homeLayout: HomeLayout = HomeLayout(),
     )
 
@@ -168,9 +171,6 @@ class HomeViewModel @Inject constructor(
         }
         .onEach { _isLoading.value = false }
 
-    private val homeTrending: Flow<List<Movie>> = providerManager.activeProvider
-        .flatMapLatest { mediaRepository.getPopularByCategory(ContentCategory.TRENDS).catch { emit(emptyList()) } }
-
     private val continueWatching: Flow<List<Movie>> = mediaRepository.getContinueWatching()
         .combine(_dismissedIds) { list, dismissed ->
             list.filter { it.id !in dismissed }
@@ -189,60 +189,73 @@ class HomeViewModel @Inject constructor(
         if (cw.isNotEmpty()) cw.take(5) else grid.take(5)
     }
 
-    private val trendingLabel: Flow<String> = flowOf("Тренди")
-
-    // 3.2 Combined categories request — parallel fetching with cache (Stale-while-revalidate)
+    // Combined categories request for available provider(s) based on defaultProvider setting
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val categories: Flow<Map<ContentCategory, List<Movie>>> = providerManager.activeProvider
-        .flatMapLatest { provider ->
-            flow {
+    private val categories: Flow<List<ProviderCategories>> = combine(
+        providerManager.activeProvider,
+        homePreferences.defaultProvider
+    ) { activeProvider, defaultProv ->
+        activeProvider to defaultProv
+    }.flatMapLatest { (activeProvider, defaultProv) ->
+        flow {
+            val providers = if (defaultProv.equals("Both", ignoreCase = true)) {
+                providerManager.availableProviders
+            } else {
+                listOf(providerManager.availableProviders.find { it.name.equals(defaultProv, ignoreCase = true) } ?: activeProvider)
+            }
+
+            val initialList = providers.map { provider ->
                 val cached = mediaRepository.getCategoryCache(provider.name)
-                if (!cached.isNullOrEmpty()) {
-                    val mapped = cached.mapNotNull { (key, movies) ->
-                        try { ContentCategory.valueOf(key) to movies } catch (_: Exception) { null }
-                    }.toMap()
-                    if (mapped.isNotEmpty()) emit(mapped)
-                }
-
-                if (!mediaRepository.isCategoryCacheStale(provider.name)) return@flow
-
-                val cats = listOf(
-                    ContentCategory.MOVIES, ContentCategory.SERIES, ContentCategory.ANIME,
-                    ContentCategory.CARTOONS, ContentCategory.CARTOON_SERIES
+                val mapped = cached?.mapNotNull { (key, movies) ->
+                    try { ContentCategory.valueOf(key) to movies } catch (_: Exception) { null }
+                }?.toMap() ?: emptyMap()
+                ProviderCategories(
+                    providerName = provider.name,
+                    movies = mapped[ContentCategory.MOVIES] ?: emptyList(),
+                    series = mapped[ContentCategory.SERIES] ?: emptyList(),
+                    anime = mapped[ContentCategory.ANIME] ?: emptyList(),
+                    cartoons = mapped[ContentCategory.CARTOONS] ?: emptyList()
                 )
-                try {
-                    val results = kotlinx.coroutines.coroutineScope {
-                        cats.map { cat ->
-                            async {
-                                cat to try { provider.getMoviesByCategory(cat, 1).map { it.copy(provider = it.provider ?: provider.name) } } catch (_: Exception) { emptyList() }
-                            }
-                        }.awaitAll().toMap()
-                    }
-                    if (results.values.any { it.isNotEmpty() }) {
-                        emit(results)
-                        _isCategoriesLoading.value = false
-                        mediaRepository.saveCategoryCache(provider.name, results.mapKeys { it.key.name })
-                    }
-                } catch (e: Exception) {
-                    _isCategoriesLoading.value = false
-                    AppLogger.e("HomeVM", "Category refresh failed: ${e.message}")
+            }
+            if (initialList.any { it.movies.isNotEmpty() || it.series.isNotEmpty() || it.anime.isNotEmpty() || it.cartoons.isNotEmpty() }) {
+                emit(initialList)
+            }
+
+            val fetchedList = withContext(Dispatchers.IO) {
+                providers.map { provider ->
+                    val cats = listOf(ContentCategory.MOVIES, ContentCategory.SERIES, ContentCategory.ANIME, ContentCategory.CARTOONS)
+                    val results = cats.map { cat ->
+                        async {
+                            cat to try {
+                                provider.getMoviesByCategory(cat, 1).map { it.copy(provider = it.provider ?: provider.name) }
+                            } catch (_: Exception) { emptyList() }
+                        }
+                    }.awaitAll().toMap()
+
+                    val pc = ProviderCategories(
+                        providerName = provider.name,
+                        movies = results[ContentCategory.MOVIES] ?: emptyList(),
+                        series = results[ContentCategory.SERIES] ?: emptyList(),
+                        anime = results[ContentCategory.ANIME] ?: emptyList(),
+                        cartoons = results[ContentCategory.CARTOONS] ?: emptyList()
+                    )
+                    mediaRepository.saveCategoryCache(provider.name, results.mapKeys { it.key.name })
+                    pc
                 }
             }
+            emit(fetchedList)
+            _isCategoriesLoading.value = false
         }
-        .onStart { 
-            // If we have cache, we might not want to show global categories shimmer
-            val cached = mediaRepository.getCategoryCache(providerManager.activeProvider.value.name)
-            if (cached.isNullOrEmpty()) _isCategoriesLoading.value = true
-            else _isCategoriesLoading.value = false
-        }
+    }.onStart {
+        _isCategoriesLoading.value = true
+    }
 
     val mainContentState: StateFlow<HomeMainState> = combine(
-        _isLoading, _gridError, homeTrending, continueWatching, watchlist
-    ) { isLoading, gridError, trending, cw, wl ->
+        _isLoading, _gridError, continueWatching, watchlist
+    ) { isLoading, gridError, cw, wl ->
         HomeMainState(
             isLoading = isLoading,
             gridError = gridError,
-            homeTrending = trending,
             continueWatching = cw,
             watchlist = wl
         )
@@ -250,14 +263,10 @@ class HomeViewModel @Inject constructor(
 
     val categoriesState: StateFlow<HomeCategoriesState> = combine(
         categories, _isCategoriesLoading
-    ) { cats, isLoading ->
+    ) { providerCats, isLoading ->
         HomeCategoriesState(
             isLoading = isLoading,
-            categoryMovies = cats[ContentCategory.MOVIES] ?: emptyList(),
-            categorySeries = cats[ContentCategory.SERIES] ?: emptyList(),
-            categoryAnime = cats[ContentCategory.ANIME] ?: emptyList(),
-            categoryCartoons = cats[ContentCategory.CARTOONS] ?: emptyList(),
-            categoryCartoonSeries = cats[ContentCategory.CARTOON_SERIES] ?: emptyList()
+            providerCategoriesList = providerCats
         )
     }.distinctUntilChanged().conflate().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeCategoriesState())
 
@@ -271,13 +280,12 @@ class HomeViewModel @Inject constructor(
     }.distinctUntilChanged().conflate().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeHeroState())
 
     val configState: StateFlow<HomeConfigState> = combine(
-        isOnline, providerConfig, trendingLabel, homePreferences.layout
-    ) { isOnline, providerCfg, trendingLabel, homeLayout ->
+        isOnline, providerConfig, homePreferences.layout
+    ) { isOnline, providerCfg, homeLayout ->
         HomeConfigState(
             isOnline = isOnline,
             brandColor = providerCfg.first,
             currentProviderId = providerCfg.second,
-            trendingLabel = trendingLabel,
             homeLayout = homeLayout
         )
     }.distinctUntilChanged().conflate().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeConfigState())

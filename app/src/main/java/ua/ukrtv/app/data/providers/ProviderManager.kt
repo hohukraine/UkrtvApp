@@ -52,9 +52,10 @@ class ProviderManager @Inject constructor(
         if (provider != null && provider.name != _activeProvider.value.name) {
             _activeProvider.value = provider
             _brandColor.value = Color.parseColor(provider.brandColor)
+        } else if (savedProvider.equals("Both", ignoreCase = true)) {
+            // Keep default active as Dopizna, both shown on home
         } else if (provider == null && savedProvider.isNotBlank()) {
-            // Saved provider no longer exists (e.g. removed Uakino) -> use Dopizna default.
-            homePreferences.setDefaultProvider("Dopizna")
+            homePreferences.setDefaultProvider("Both")
             _activeProvider.value = dopiznaProvider
             _brandColor.value = Color.parseColor(dopiznaProvider.brandColor)
         }

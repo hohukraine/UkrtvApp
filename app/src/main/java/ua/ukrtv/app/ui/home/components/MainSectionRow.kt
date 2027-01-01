@@ -90,7 +90,8 @@ data class HomeSectionUi(
     val isLoading: Boolean,
     val useLargeCards: Boolean = false,
     val dismissable: Boolean = false,
-    val categoryKey: String? = null
+    val categoryKey: String? = null,
+    val providerName: String? = null
 )
 
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)

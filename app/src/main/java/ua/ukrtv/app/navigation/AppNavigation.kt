@@ -24,7 +24,7 @@ sealed interface Screen {
         val brandColor: String? = null
     ) : Screen
     @Serializable data class Settings(val checkForUpdate: Boolean = false) : Screen
-    @Serializable data class CategoryGrid(val category: String) : Screen
+    @Serializable data class CategoryGrid(val category: String, val provider: String? = null) : Screen
 }
 
 object AppNavigation {
@@ -36,5 +36,5 @@ object AppNavigation {
     const val DETAIL = "detail/{id}?url={url}&alternate={alternate}"
     const val PLAYER = "player/{id}/{title}?url={url}&season={season}&episode={episode}&poster={poster}&brandColor={brandColor}"
     const val SETTINGS = "settings"
-    const val CATEGORY_GRID = "category_grid?category={category}"
+    const val CATEGORY_GRID = "category_grid?category={category}&provider={provider}"
 }

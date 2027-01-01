@@ -232,7 +232,7 @@ fun UkrtvTVApp(formFactor: FormFactor, onHomeContentReady: () -> Unit = {}) {
                             navController.navigate(Screen.Search(movie.searchQueries.firstOrNull() ?: movie.title)) { launchSingleTop = true }
                         },
                         onSeeAllTrendsClick = { navController.navigate(Screen.TrendsGrid) { launchSingleTop = true } },
-                        onSeeAllCategoryClick = { categoryKey -> navController.navigate(Screen.CategoryGrid(categoryKey)) { launchSingleTop = true } },
+                        onSeeAllCategoryClick = { categoryKey, providerName -> navController.navigate(Screen.CategoryGrid(categoryKey, providerName)) { launchSingleTop = true } },
                         onSettingsClick = { navController.navigate(Screen.Settings()) { launchSingleTop = true } },
                         onUpdateClick = { navController.navigate(Screen.Settings(checkForUpdate = true)) { launchSingleTop = true } },
                         onHomeContentReady = onHomeContentReady

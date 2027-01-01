@@ -81,12 +81,11 @@ private fun TvSettingsScreen(
         }
     }
 
-    val providers = remember { listOf("Dopizna" to "Dopizna", "UAFLIX" to "UAFLIX") }
+    val providers = remember { listOf("Dopizna" to "Dopizna", "UAFLIX" to "UAFLIX", "Both" to "Обидва") }
     val homeSections = remember(uiState.homeLayout) {
         listOf(
             "Продовжити перегляд" to uiState.homeLayout.showContinueWatching,
-            "Мій список" to uiState.homeLayout.showWatchlist,
-            "Тренди" to uiState.homeLayout.showTrends
+            "Мій список" to uiState.homeLayout.showWatchlist
         )
     }
     val categorySections = remember(uiState.homeLayout) {
@@ -94,8 +93,7 @@ private fun TvSettingsScreen(
             "Фільми" to uiState.homeLayout.showMovies,
             "Серіали" to uiState.homeLayout.showSeries,
             "Аніме" to uiState.homeLayout.showAnime,
-            "Мультфільми" to uiState.homeLayout.showCartoons,
-            "Мультсеріали" to uiState.homeLayout.showCartoonSeries
+            "Мультфільми" to uiState.homeLayout.showCartoons
         )
     }
 
@@ -362,7 +360,6 @@ private fun TvSettingsScreen(
                         when (label) {
                             "Продовжити перегляд" -> uiState.homeLayout.copy(showContinueWatching = !enabled)
                             "Мій список" -> uiState.homeLayout.copy(showWatchlist = !enabled)
-                            "Тренди" -> uiState.homeLayout.copy(showTrends = !enabled)
                             else -> uiState.homeLayout
                         }
                     )
@@ -415,7 +412,6 @@ private fun TvSettingsScreen(
                             "Серіали" -> uiState.homeLayout.copy(showSeries = !enabled)
                             "Аніме" -> uiState.homeLayout.copy(showAnime = !enabled)
                             "Мультфільми" -> uiState.homeLayout.copy(showCartoons = !enabled)
-                            "Мультсеріали" -> uiState.homeLayout.copy(showCartoonSeries = !enabled)
                             else -> uiState.homeLayout
                         }
                     )
@@ -650,7 +646,7 @@ private fun PhoneSettingsScreen(
             Text("Провайдер за замовчуванням", color = Color.White.copy(alpha = 0.4f), fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("Dopizna" to "Dopizna", "UAFLIX" to "UAFLIX").forEach { (id, label) ->
+                listOf("Dopizna" to "Dopizna", "UAFLIX" to "UAFLIX", "Both" to "Обидва").forEach { (id, label) ->
                     val isSelected = id == uiState.defaultProvider
                     Box(
                         modifier = Modifier
@@ -674,8 +670,7 @@ private fun PhoneSettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(
                     "Продовжити перегляд" to uiState.homeLayout.showContinueWatching,
-                    "Мій список" to uiState.homeLayout.showWatchlist,
-                    "Тренди" to uiState.homeLayout.showTrends
+                    "Мій список" to uiState.homeLayout.showWatchlist
                 ).forEach { (label, enabled) ->
                     Box(
                         modifier = Modifier
@@ -685,7 +680,6 @@ private fun PhoneSettingsScreen(
                                     when (label) {
                                         "Продовжити перегляд" -> uiState.homeLayout.copy(showContinueWatching = !enabled)
                                         "Мій список" -> uiState.homeLayout.copy(showWatchlist = !enabled)
-                                        "Тренди" -> uiState.homeLayout.copy(showTrends = !enabled)
                                         else -> uiState.homeLayout
                                     }
                                 )
@@ -710,8 +704,7 @@ private fun PhoneSettingsScreen(
                     "Фільми" to uiState.homeLayout.showMovies,
                     "Серіали" to uiState.homeLayout.showSeries,
                     "Аніме" to uiState.homeLayout.showAnime,
-                    "Мультфільми" to uiState.homeLayout.showCartoons,
-                    "Мультсеріали" to uiState.homeLayout.showCartoonSeries
+                    "Мультфільми" to uiState.homeLayout.showCartoons
                 ).forEach { (label, enabled) ->
                     Box(
                         modifier = Modifier
@@ -723,7 +716,6 @@ private fun PhoneSettingsScreen(
                                         "Серіали" -> uiState.homeLayout.copy(showSeries = !enabled)
                                         "Аніме" -> uiState.homeLayout.copy(showAnime = !enabled)
                                         "Мультфільми" -> uiState.homeLayout.copy(showCartoons = !enabled)
-                                        "Мультсеріали" -> uiState.homeLayout.copy(showCartoonSeries = !enabled)
                                         else -> uiState.homeLayout
                                     }
                                 )
