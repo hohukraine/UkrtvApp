@@ -17,8 +17,6 @@ import ua.ukrtv.app.data.repository.WatchlistRepository
 import ua.ukrtv.app.data.streaming.StreamResolver
 import ua.ukrtv.app.util.AppLogger
 import ua.ukrtv.app.util.PerformanceMonitor
-import ua.ukrtv.app.util.PerformancePreferences
-import ua.ukrtv.app.util.PerformanceProfile
 import javax.inject.Inject
 
 sealed class DetailState {
@@ -35,7 +33,6 @@ data class DetailUiState(
     val detailState: DetailState = DetailState.Loading,
     val launchState: MediaLaunchState = MediaLaunchState.Idle,
     val isInWatchlist: Boolean = false,
-    val performanceProfile: PerformanceProfile = PerformanceProfile.VISUAL,
     val related: List<Movie> = emptyList()
 )
 
@@ -48,7 +45,6 @@ class DetailViewModel @Inject constructor(
     private val streamResolver: StreamResolver,
     private val okHttpClient: okhttp3.OkHttpClient,
     private val providerManager: ProviderManager,
-    private val performancePreferences: PerformancePreferences,
     private val streamResolvingInteractor: ua.ukrtv.app.ui.player.StreamResolvingInteractor
 ) : ViewModel() {
 
@@ -56,16 +52,14 @@ class DetailViewModel @Inject constructor(
     private val _launchState = MutableStateFlow<MediaLaunchState>(MediaLaunchState.Idle)
     private val _isInWatchlist = MutableStateFlow(false)
     private val _related = MutableStateFlow<List<Movie>>(emptyList())
-    private val performanceProfile = performancePreferences.profile
 
     val uiState: StateFlow<DetailUiState> = combine(
         _state,
         _launchState,
         _isInWatchlist,
-        performanceProfile,
         _related
-    ) { state, launchState, isInWatchlist, performanceProfile, related ->
-        DetailUiState(state, launchState, isInWatchlist, performanceProfile, related)
+    ) { state, launchState, isInWatchlist, related ->
+        DetailUiState(state, launchState, isInWatchlist, related)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DetailUiState())
 
     private var currentDetail: MovieDetail? = null

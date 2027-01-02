@@ -12,7 +12,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import ua.ukrtv.app.tv.TvRecommendationManager
 import ua.ukrtv.app.util.HomePreferences
-import ua.ukrtv.app.util.PerformancePreferences
 import ua.ukrtv.app.util.PlayerPreferences
 import javax.inject.Singleton
 
@@ -30,10 +29,6 @@ object AppModule {
     @Provides @Singleton
     fun provideTvRecommendationManager(@ApplicationContext context: Context): TvRecommendationManager =
         TvRecommendationManager(context)
-
-    @Provides @Singleton
-    fun providePerformancePreferences(@ApplicationContext context: Context): PerformancePreferences =
-        PerformancePreferences(context)
 
     @Provides @Singleton
     fun providePlayerPreferences(@ApplicationContext context: Context): PlayerPreferences =

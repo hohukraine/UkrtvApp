@@ -18,8 +18,6 @@ import ua.ukrtv.app.data.repository.UpdateRepository
 import ua.ukrtv.app.domain.model.UpdateInfo
 import ua.ukrtv.app.player.ExternalPlayerInfo
 import ua.ukrtv.app.player.ExternalPlayerLauncher
-import ua.ukrtv.app.util.PerformancePreferences
-import ua.ukrtv.app.util.PerformanceProfile
 import ua.ukrtv.app.util.PlayerPreferences
 import ua.ukrtv.app.util.HomePreferences
 import ua.ukrtv.app.util.HomeLayout
@@ -38,7 +36,6 @@ sealed class UpdateState {
 }
 
 data class SettingsUiState(
-    val performanceProfile: PerformanceProfile,
     val externalPlayerPackage: String?,
     val installedPlayers: List<ExternalPlayerInfo>,
     val updateState: UpdateState,
@@ -49,14 +46,11 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
-    private val performancePreferences: PerformancePreferences,
     private val playerPreferences: PlayerPreferences,
     private val homePreferences: HomePreferences,
     private val providerManager: ProviderManager,
     private val updateRepository: UpdateRepository
 ) : ViewModel() {
-
-    val performanceProfile: StateFlow<PerformanceProfile> = performancePreferences.profile
 
     val externalPlayerPackage: StateFlow<String> = playerPreferences.externalPlayerPackage
 
@@ -71,7 +65,6 @@ class SettingsViewModel @Inject constructor(
     val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
 
     val uiState: StateFlow<SettingsUiState> = combine(
-        performanceProfile,
         playerPreferences.externalPlayerPackage,
         installedPlayers,
         updateState,
@@ -79,18 +72,16 @@ class SettingsViewModel @Inject constructor(
         defaultProvider
     ) { array ->
         SettingsUiState(
-            performanceProfile = array[0] as PerformanceProfile,
-            externalPlayerPackage = array[1] as String,
-            installedPlayers = array[2] as List<ExternalPlayerInfo>,
-            updateState = array[3] as UpdateState,
-            homeLayout = array[4] as HomeLayout,
-            defaultProvider = array[5] as String
+            externalPlayerPackage = array[0] as String,
+            installedPlayers = array[1] as List<ExternalPlayerInfo>,
+            updateState = array[2] as UpdateState,
+            homeLayout = array[3] as HomeLayout,
+            defaultProvider = array[4] as String
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = SettingsUiState(
-            performanceProfile.value,
             playerPreferences.externalPlayerPackage.value,
             _installedPlayers.value,
             _updateState.value,
@@ -116,10 +107,6 @@ class SettingsViewModel @Inject constructor(
             supportsResult = true
         )
         _installedPlayers.value = listOf(internal) + externalPlayerLauncher.detectInstalledPlayers()
-    }
-
-    fun setPerformanceProfile(profile: PerformanceProfile) {
-        performancePreferences.setProfile(profile)
     }
 
     fun setExternalPlayerPackage(packageName: String) {

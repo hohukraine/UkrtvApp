@@ -31,8 +31,6 @@ Landroidx/activity/compose/BackHandler
 Lua/ukrtv/app/ui/theme/UkrtvTheme
 Lua/ukrtv/app/ui/theme/TvTheme
 Lua/ukrtv/app/ui/theme/DeviceImageExtKt
-Lua/ukrtv/app/util/PerformancePreferences
-Lua/ukrtv/app/util/PerformanceProfile
 Lua/ukrtv/app/util/HomePreferences
 
 # ── Composables: Home Screen ──

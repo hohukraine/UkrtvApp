@@ -50,16 +50,9 @@ fun getDeviceClass(context: Context): DeviceClass {
     }
 }
 
-fun resolveDeviceClass(context: Context, profile: PerformanceProfile): DeviceClass {
-    return when (profile) {
-        PerformanceProfile.PERFORMANCE -> DeviceClass.LOW
-        PerformanceProfile.VISUAL -> DeviceClass.HIGH
-    }
-}
+fun DeviceClass.maxPostersPerRow(): Int = 12
 
-fun DeviceClass.maxPostersPerRow(): Int = if (this == DeviceClass.HIGH) 16 else 8
-
-fun DeviceClass.maxShimmerItems(): Int = if (this == DeviceClass.HIGH) 8 else 4
+fun DeviceClass.maxShimmerItems(): Int = 6
 
 object PlayerBufferConfig {
     data class BufferParams(
@@ -71,26 +64,15 @@ object PlayerBufferConfig {
         val maxVideoSize: Int,
     )
 
-    fun forDevice(deviceClass: DeviceClass, isMediatek: Boolean): BufferParams {
-        val base = if (deviceClass == DeviceClass.HIGH) {
-            BufferParams(
-                minBufferMs = 120_000,
-                maxBufferMs = 600_000,
-                bufferForPlaybackMs = 2_500,
-                bufferForPlaybackAfterRebufferMs = 5_000,
-                maxVideoBitrate = Int.MAX_VALUE,
-                maxVideoSize = 3840,
-            )
-        } else {
-            BufferParams(
-                minBufferMs = 45_000,
-                maxBufferMs = 120_000,
-                bufferForPlaybackMs = 2_500,
-                bufferForPlaybackAfterRebufferMs = 6_000,
-                maxVideoBitrate = 10_000_000,
-                maxVideoSize = 1280,
-            )
-        }
+    fun forDevice(deviceClass: DeviceClass? = null, isMediatek: Boolean = false): BufferParams {
+        val base = BufferParams(
+            minBufferMs = 45_000,
+            maxBufferMs = 120_000,
+            bufferForPlaybackMs = 2_500,
+            bufferForPlaybackAfterRebufferMs = 5_000,
+            maxVideoBitrate = 20_000_000,
+            maxVideoSize = 1920,
+        )
 
         if (isMediatek) {
             return base.copy(

@@ -90,7 +90,6 @@ fun YouTvTop200Hero(
     watchButtonFocusRequester: FocusRequester = remember { FocusRequester() }
 ) {
     if (items.isEmpty()) return
-    val deviceClass = LocalDeviceClass.current
     HeroPagerContainer(
         items = items.size,
         modifier = modifier,
@@ -98,36 +97,18 @@ fun YouTvTop200Hero(
         onPageLongPress = { page -> onItemLongClick(items[page]) }
     ) { page ->
         val movie = items[page]
-        val posterStyle = PosterStyle.VERTICAL
-        if (deviceClass == DeviceClass.LOW) {
-            LiteHeroBanner(
-                title = movie.title,
-                pillText = "ТОП ${movie.rank}",
-                metaParts = buildList {
-                    if (movie.year.isNotBlank()) add(movie.year)
-                    addAll(movie.genres.take(2))
-                },
-                description = movie.comment,
-                imageUrl = movie.posterUrl,
-                brandColor = brandColor,
-                posterStyle = posterStyle,
-                onClick = { onItemClick(movie) },
-                watchButtonFocusRequester = watchButtonFocusRequester
-            )
-        } else {
-            YouTvHeroOverlay(
-                title = movie.title,
-                pillText = "ТОП ${movie.rank}",
-                metaParts = buildList {
-                    if (movie.year.isNotBlank()) add(movie.year)
-                    addAll(movie.genres.take(2))
-                },
-                description = movie.comment,
-                brandColor = brandColor,
-                onClick = { onItemClick(movie) },
-                watchButtonFocusRequester = watchButtonFocusRequester
-            )
-        }
+        YouTvHeroOverlay(
+            title = movie.title,
+            pillText = "ТОП ${movie.rank}",
+            metaParts = buildList {
+                if (movie.year.isNotBlank()) add(movie.year)
+                addAll(movie.genres.take(2))
+            },
+            description = movie.comment,
+            brandColor = brandColor,
+            onClick = { onItemClick(movie) },
+            watchButtonFocusRequester = watchButtonFocusRequester
+        )
     }
 }
 
@@ -141,7 +122,6 @@ fun YouTvMovieHero(
     watchButtonFocusRequester: FocusRequester = remember { FocusRequester() }
 ) {
     if (items.isEmpty()) return
-    val deviceClass = LocalDeviceClass.current
     HeroPagerContainer(items = items.size, modifier = modifier, onActivePage = { page ->
         val m = items[page]
         val parsed = m.brandColor?.let { hex ->
@@ -150,36 +130,18 @@ fun YouTvMovieHero(
         if (parsed != null) onActiveColorChange?.invoke(parsed)
     }) { page ->
         val movie = items[page]
-        val posterStyle = PosterStyle.forProvider(movie.provider)
-        if (deviceClass == DeviceClass.LOW) {
-            LiteHeroBanner(
-                title = movie.title,
-                pillText = movie.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { "IMDb $it" },
-                metaParts = buildList {
-                    movie.year?.let { add(it.toString()) }
-                    addAll(movie.genres.take(2))
-                },
-                description = movie.description,
-                imageUrl = movie.poster,
-                brandColor = brandColor,
-                posterStyle = posterStyle,
-                onClick = { onWatchClick(movie) },
-                watchButtonFocusRequester = watchButtonFocusRequester
-            )
-        } else {
-            YouTvHeroOverlay(
-                title = movie.title,
-                pillText = movie.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { "IMDb $it" },
-                metaParts = buildList {
-                    movie.year?.let { add(it.toString()) }
-                    addAll(movie.genres.take(2))
-                },
-                description = movie.description,
-                brandColor = brandColor,
-                onClick = { onWatchClick(movie) },
-                watchButtonFocusRequester = watchButtonFocusRequester
-            )
-        }
+        YouTvHeroOverlay(
+            title = movie.title,
+            pillText = movie.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { "IMDb $it" },
+            metaParts = buildList {
+                movie.year?.let { add(it.toString()) }
+                addAll(movie.genres.take(2))
+            },
+            description = movie.description,
+            brandColor = brandColor,
+            onClick = { onWatchClick(movie) },
+            watchButtonFocusRequester = watchButtonFocusRequester
+        )
     }
 }
 
@@ -189,114 +151,7 @@ private val DEFAULT_ACCENT = Color(ACCENT_FALLBACK_HEX)
 private fun parseAccent(hex: String): Color =
     runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(DEFAULT_ACCENT)
 
-/**
- * "Швидкість" preset banner: no fullscreen backdrop processing — the page-wide accent
- * gradient comes from HomeBackground; here we lay out poster card + text + button.
- */
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun LiteHeroBanner(
-    title: String,
-    pillText: String?,
-    metaParts: List<String>,
-    description: String?,
-    imageUrl: String?,
-    brandColor: Color,
-    posterStyle: PosterStyle = PosterStyle.VERTICAL,
-    onClick: () -> Unit,
-    watchButtonFocusRequester: FocusRequester
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(start = YouTv.startLine, end = 96.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.weight(1f)) {
-                androidx.tv.material3.Text(
-                    text = title,
-                    color = Color.White,
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = Montserrat,
-                    lineHeight = 40.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    pillText?.let { pill ->
-                        val isTop200 = pill.startsWith("ТОП")
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    if (isTop200) Color(0xFFFFD700) else brandColor, 
-                                    RoundedCornerShape(4.dp)
-                                )
-                                .padding(horizontal = 10.dp, vertical = 3.dp)
-                        ) {
-                            androidx.tv.material3.Text(
-                                text = pill,
-                                color = if (isTop200) Color.Black else Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = Montserrat,
-                                letterSpacing = 0.5.sp
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    val meta = metaParts.joinToString(" \u2022 ")
-                    if (meta.isNotBlank()) {
-                        androidx.tv.material3.Text(
-                            text = meta,
-                            color = Color.White.copy(alpha = 0.75f),
-                            fontSize = 12.sp,
-                            fontFamily = Montserrat,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                if (!description.isNullOrBlank()) {
-                    Spacer(Modifier.height(10.dp))
-                    androidx.tv.material3.Text(
-                        text = description.trim(),
-                        color = Color.White.copy(alpha = 0.7f),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        fontFamily = Montserrat,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.height(20.dp))
-                HeroWatchButton(brandColor = brandColor, onClick = onClick, focusRequester = watchButtonFocusRequester)
-            }
 
-            if (!imageUrl.isNullOrBlank()) {
-                Spacer(Modifier.width(32.dp))
-                val posterAspect = when (posterStyle) {
-                    PosterStyle.WIDE -> 16f / 9f
-                    PosterStyle.VERTICAL -> 120f / 164f
-                }
-                val posterWidth = when (posterStyle) {
-                    PosterStyle.WIDE -> 300.dp
-                    PosterStyle.VERTICAL -> 220.dp
-                }
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .width(posterWidth)
-                        .aspectRatio(posterAspect)
-                        .clip(RoundedCornerShape(YouTv.cardRadius))
-                )
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable

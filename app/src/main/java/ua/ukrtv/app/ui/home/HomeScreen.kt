@@ -230,8 +230,13 @@ private fun TvHomeScreen(
 
     val heroAlpha by animateFloatAsState(
         targetValue = if (rowHasFocus) 0f else 1f,
-        animationSpec = tween(0),
+        animationSpec = tween(200),
         label = "heroFade"
+    )
+    val infoAlpha by animateFloatAsState(
+        targetValue = if (rowHasFocus && debouncedFocusedMovie != null) 1f else 0f,
+        animationSpec = tween(200),
+        label = "infoFade"
     )
     val heroBackdropColor = activeBannerMovie?.accentColor?.let {
         try { Color(android.graphics.Color.parseColor(it)) } catch (_: Exception) { Color.Unspecified }
@@ -275,20 +280,32 @@ private fun TvHomeScreen(
                         .weight(1f)
                         .clipToBounds()
                 ) {
-                    Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
-                        if (heroState.top200Banners.isNotEmpty()) {
-                            YouTvTop200Hero(
-                                items = heroState.top200Banners,
-                                brandColor = providerColor,
-                                onItemClick = { m -> onTop200ItemClick(m) },
-                                onActiveMovieChange = { activeBannerMovie = it }
-                            )
-                        } else {
-                            YouTvMovieHero(
-                                items = heroState.bannerMovies,
-                                brandColor = providerColor,
-                                onWatchClick = { m -> onContinueWatchingClick(m) },
-                                onActiveColorChange = null
+                    if (heroAlpha > 0f) {
+                        Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = heroAlpha }) {
+                            if (heroState.top200Banners.isNotEmpty()) {
+                                YouTvTop200Hero(
+                                    items = heroState.top200Banners,
+                                    brandColor = providerColor,
+                                    onItemClick = { m -> onTop200ItemClick(m) },
+                                    onActiveMovieChange = { activeBannerMovie = it }
+                                )
+                            } else {
+                                YouTvMovieHero(
+                                    items = heroState.bannerMovies,
+                                    brandColor = providerColor,
+                                    onWatchClick = { m -> onContinueWatchingClick(m) },
+                                    onActiveColorChange = null
+                                )
+                            }
+                        }
+                    }
+
+                    val focused = debouncedFocusedMovie
+                    if (infoAlpha > 0f && focused != null) {
+                        Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = infoAlpha }) {
+                            YouTvFocusInfoPanel(
+                                movie = focused,
+                                brandColor = providerColor
                             )
                         }
                     }

@@ -74,7 +74,6 @@ import ua.ukrtv.app.ui.components.RatingCircle
 import ua.ukrtv.app.ui.components.parseRating
 import ua.ukrtv.app.util.DeviceClass
 import ua.ukrtv.app.util.PosterColorCache
-import ua.ukrtv.app.util.PerformanceProfile
 import ua.ukrtv.app.ui.theme.FormFactor
 import ua.ukrtv.app.ui.theme.LocalFormFactor
 import androidx.compose.foundation.rememberScrollState
@@ -192,23 +191,15 @@ fun DetailContent(
     val detailDims = ProviderSizes.detailPoster(posterStyle)
     
     val (posterW, posterH) = when (posterStyle) {
-        PosterStyle.WIDE -> when (deviceClass) {
-            DeviceClass.LOW -> 400 to 225
-            DeviceClass.MID -> 800 to 450
-            DeviceClass.HIGH -> 1200 to 675
-        }
-        PosterStyle.VERTICAL -> when (deviceClass) {
-            DeviceClass.LOW -> 230 to 345
-            DeviceClass.MID -> 460 to 690
-            DeviceClass.HIGH -> 690 to 1035
-        }
+        PosterStyle.WIDE -> 640 to 360
+        PosterStyle.VERTICAL -> 460 to 690
     }
-    val posterRequest = remember(detail.poster, deviceClass, posterStyle) {
+    val posterRequest = remember(detail.poster, posterStyle) {
         if (detail.poster.isBlank()) return@remember null
         ImageRequest.Builder(context)
             .data(detail.poster)
             .size(posterW, posterH)
-            .deviceImage(deviceClass, isMediatek)
+            .deviceImage()
             .build()
     }
 
@@ -217,56 +208,20 @@ fun DetailContent(
         backdropColor = PosterColorCache.getColor(context, detail.poster, fallback = Background)
     }
 
-    val disableBackdropAnim = deviceClass == DeviceClass.LOW || isMediatek
     val animatedBackdropColor by animateColorAsState(
         targetValue = backdropColor,
-        animationSpec = if (disableBackdropAnim) snap() else spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
+        animationSpec = snap(),
         label = "backdropColor"
     )
 
     val scrollState = rememberLazyListState()
-    val disableMotion = deviceClass == DeviceClass.LOW || isMediatek
+    val disableMotion = true
     val isWideStyle = posterStyle == PosterStyle.WIDE
 
-    // Staggered entrance animations
-    val entranceProgress = remember { Animatable(0f) }
-    LaunchedEffect(detail.id) {
-        if (deviceClass != DeviceClass.LOW) {
-            entranceProgress.animateTo(1f, tween(1000, easing = EaseOutCubic))
-        } else {
-            entranceProgress.snapTo(1f)
-        }
-    }
+    val entranceProgress = remember { Animatable(1f) }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "detailMotion")
-    val periodX = if (deviceClass == DeviceClass.HIGH) 4000 else 6000
-    val periodY = if (deviceClass == DeviceClass.HIGH) 5000 else 8000
-
-    val driftXState = if (disableMotion) {
-        remember { mutableStateOf(0f) }
-    } else {
-        infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = (Math.PI * 2).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(periodX, easing = LinearEasing)
-            ),
-            label = "driftX"
-        )
-    }
-
-    val driftYState = if (disableMotion) {
-        remember { mutableStateOf(0f) }
-    } else {
-        infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = (Math.PI * 2).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(periodY, easing = LinearEasing)
-            ),
-            label = "driftY"
-        )
-    }
+    val driftXState = remember { mutableStateOf(0f) }
+    val driftYState = remember { mutableStateOf(0f) }
 
     // Cinematic backdrop for WIDE style (Netflix look)
     if (isWideStyle) {
@@ -334,17 +289,8 @@ fun DetailContent(
                     val dx = driftX * driftAmount * w
                     val dy = driftY * driftAmount * h
 
-                    // Layer 1: Radial glow from top-center (poster-derived color)
-                    val glowAlpha = when (deviceClass) {
-                        DeviceClass.LOW -> 0.15f
-                        DeviceClass.MID -> 0.35f
-                        DeviceClass.HIGH -> 0.55f
-                    }
-                    val glowRadius = when (deviceClass) {
-                        DeviceClass.LOW -> w * 0.8f
-                        DeviceClass.MID -> w * 1.2f
-                        DeviceClass.HIGH -> w * 1.5f
-                    }
+                    val glowAlpha = 0.35f
+                    val glowRadius = w * 1.2f
                     drawRect(
                         brush = Brush.radialGradient(
                             colors = listOf(
@@ -353,20 +299,16 @@ fun DetailContent(
                                 Color.Transparent
                             ),
                             center = androidx.compose.ui.geometry.Offset(
-                                w * 0.5f + dx,
-                                h * 0.1f + dy * 0.5f
+                                w * 0.5f,
+                                h * 0.1f
                             ),
                             radius = glowRadius
                         )
                     )
 
                     // Layer 2: Vertical gradient from backdrop to Background
-                    val gradEnd = if (deviceClass == DeviceClass.HIGH) h * 0.7f else h * 0.5f
-                    val topAlpha = when (deviceClass) {
-                        DeviceClass.LOW -> 0.1f
-                        DeviceClass.MID -> 0.2f
-                        DeviceClass.HIGH -> 0.35f
-                    }
+                    val gradEnd = h * 0.6f
+                    val topAlpha = 0.2f
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
@@ -379,12 +321,8 @@ fun DetailContent(
                         )
                     )
 
-                    // Layer 3: Provider glow (bottom-left, complementary to top-center backdrop)
-                    val providerGlowAlpha = when (deviceClass) {
-                        DeviceClass.LOW -> 0.03f
-                        DeviceClass.MID -> 0.06f
-                        DeviceClass.HIGH -> 0.10f
-                    }
+                    // Layer 3: Provider glow
+                    val providerGlowAlpha = 0.06f
                     drawRect(
                         brush = Brush.radialGradient(
                             colors = listOf(
@@ -392,8 +330,8 @@ fun DetailContent(
                                 Color.Transparent
                             ),
                             center = androidx.compose.ui.geometry.Offset(
-                                w * 0.15f + dx * 0.5f,
-                                h * 0.85f + dy * 0.3f
+                                w * 0.15f,
+                                h * 0.85f
                             ),
                             radius = w * 0.8f
                         )
@@ -502,11 +440,7 @@ fun DetailContent(
                         }
                 ) {
                     // Title
-                    val titleSize = when (deviceClass) {
-                        DeviceClass.LOW -> 36.sp
-                        DeviceClass.MID -> 40.sp
-                        DeviceClass.HIGH -> 48.sp
-                    }
+                    val titleSize = 40.sp
                     Text(
                         text = detail.title.uppercase(),
                         fontSize = titleSize,
@@ -793,14 +727,10 @@ private fun PhoneDetailContent(
     val detail = state.detail
     val launchState = uiState.launchState
     val isInWatchlist = uiState.isInWatchlist
-    val performanceProfile = uiState.performanceProfile
     val context = LocalContext.current
     val brandColor = remember(detail.brandColor) {
         try { Color(android.graphics.Color.parseColor(detail.brandColor)) } catch (_: Exception) { BrandBlue }
     }
-
-    val isPerformanceMode = performanceProfile == PerformanceProfile.PERFORMANCE
-    val shouldBlur = !isPerformanceMode
 
     val posterStyle = remember(detail.providerName) {
         PosterStyle.forProvider(detail.providerName)
@@ -879,7 +809,6 @@ private fun PhoneDetailContent(
                             } else Modifier
                         )
                         .graphicsLayer { translationY = scrollFraction * 120f }
-                        .then(if (shouldBlur) Modifier.blur(20.dp, 20.dp) else Modifier)
                 )
 
                 // Dark gradient overlay

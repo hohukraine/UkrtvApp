@@ -253,40 +253,27 @@ private fun HeroItemContent(
     pageOffsetProvider: () -> Float = { 0f }
 ) {
     val ctx = LocalContext.current
-    val isMediatek = LocalIsMediatek.current
 
-    val kenBurnsTransition = rememberInfiniteTransition(label = "kenBurns")
-    val kenBurnsScale by kenBurnsTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(8000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "kenBurnsScale"
-    )
+    val kenBurnsScale = 1f
 
     val posterStyle = remember(item) { PosterStyle.forProvider(item.provider) }
     val (iw, ih) = when (posterStyle) {
-        PosterStyle.WIDE -> if (deviceClass == DeviceClass.HIGH) 960 to 540 else 320 to 180
-        PosterStyle.VERTICAL -> if (deviceClass == DeviceClass.HIGH) 720 to 540 else 240 to 180
+        PosterStyle.WIDE -> 640 to 360
+        PosterStyle.VERTICAL -> 480 to 360
     }
-    val posterRequest = remember(item.poster, deviceClass, posterStyle) {
+    val posterRequest = remember(item.poster, posterStyle) {
         ImageRequest.Builder(ctx)
             .data(item.poster)
             .size(iw, ih)
-            .deviceImage(deviceClass, isMediatek)
+            .deviceImage()
             .build()
     }
 
-    val titleFontSize = if (deviceClass == DeviceClass.HIGH) 52.sp else 26.sp
-    val titleLetterSpacing = if (deviceClass == DeviceClass.HIGH) 10.sp else 3.sp
-    val titleFontWeight = when (deviceClass) {
-        DeviceClass.HIGH -> FontWeight.Black
-        else -> FontWeight.Light
-    }
+    val titleFontSize = 40.sp
+    val titleLetterSpacing = 3.sp
+    val titleFontWeight = FontWeight.Bold
 
-    val glowAlpha = remember(deviceClass) { if (deviceClass == DeviceClass.HIGH) 0.4f else 0.25f }
+    val glowAlpha = 0.35f
 
     Box(
         modifier = Modifier

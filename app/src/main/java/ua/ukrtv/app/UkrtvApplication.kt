@@ -76,12 +76,7 @@ class UkrtvApplication : Application(), SingletonImageLoader.Factory, Configurat
     private var cachedMemoryClass: Int = 0
 
     private val sharedImageDispatcher by lazy {
-        val deviceClass = getDeviceClass(this)
-        val parallelism = when (deviceClass) {
-            DeviceClass.LOW -> 2
-            else -> 4
-        }
-        Dispatchers.IO.limitedParallelism(parallelism)
+        Dispatchers.IO.limitedParallelism(4)
     }
 
     override val workManagerConfiguration: Configuration
@@ -268,9 +263,9 @@ class UkrtvApplication : Application(), SingletonImageLoader.Factory, Configurat
     ): ImageLoader {
         val memClass = if (cachedMemoryClass > 0) cachedMemoryClass else (context.getSystemService(ACTIVITY_SERVICE) as ActivityManager).memoryClass
         val maxHeapBytes = memClass * 1024L * 1024L
-        val memPct = if (deviceClass == DeviceClass.HIGH) 0.20 else 0.08
+        val memPct = 0.15
         val adaptiveSize = (maxHeapBytes * memPct).toInt()
-        val diskCacheSize = if (deviceClass == DeviceClass.HIGH) 200L * 1024 * 1024 else 32L * 1024 * 1024
+        val diskCacheSize = 100L * 1024 * 1024
 
         return ImageLoader.Builder(context)
             .components {
@@ -299,7 +294,7 @@ class UkrtvApplication : Application(), SingletonImageLoader.Factory, Configurat
             .allowHardware(true)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
-            .crossfade(if (deviceClass == DeviceClass.HIGH) 100 else 0)
+            .crossfade(0)
             .build()
             .also { if (reuseCurrent) {
                 AppLogger.d("UkrtvApplication", "ImageLoader initialized for class $deviceClass")

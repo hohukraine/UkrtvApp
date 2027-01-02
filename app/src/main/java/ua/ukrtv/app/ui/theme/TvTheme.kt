@@ -14,8 +14,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.darkColorScheme as tvDarkColorScheme
 import ua.ukrtv.app.UkrtvApplication
-import ua.ukrtv.app.util.PerformancePreferences
-import ua.ukrtv.app.util.resolveDeviceClass
+import ua.ukrtv.app.util.DeviceClass
 import ua.ukrtv.app.util.hasMediatekChipset
 
 private val TvColorScheme = tvDarkColorScheme(
@@ -168,21 +167,15 @@ val PhoneShapes = androidx.compose.material3.Shapes(
 
 @Composable
 fun UkrtvTheme(
-    performancePreferences: PerformancePreferences,
     formFactor: FormFactor = FormFactor.TV,
     content: @Composable () -> Unit
 ) {
-    val context = LocalContext.current
-    val profile by performancePreferences.profile.collectAsStateWithLifecycle()
-    val revision by performancePreferences.revision.collectAsStateWithLifecycle()
-    val deviceClass = remember(context, profile) { resolveDeviceClass(context, profile) }
     val isMediatek = remember { hasMediatekChipset() }
 
     CompositionLocalProvider(
-        LocalDeviceClass provides deviceClass,
+        LocalDeviceClass provides DeviceClass.HIGH,
         LocalIsMediatek provides isMediatek,
-        LocalFormFactor provides formFactor,
-        LocalPerformanceRevision provides revision
+        LocalFormFactor provides formFactor
     ) {
         when (formFactor) {
             FormFactor.TV -> {

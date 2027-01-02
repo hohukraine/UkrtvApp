@@ -138,7 +138,7 @@ fun MainSectionRow(
 
     // Reserve headroom above the posters equal to the top half of the focus-scale
     // overshoot, so a focused poster is never clipped by the row's clipToBounds().
-    val youTvScale = if (deviceClass == DeviceClass.HIGH) 1.15f else 1.08f
+    val youTvScale = 1.15f
     val cardH = if (section.useLargeCards) YouTv.collectionCardH else YouTv.vodCardH
     val focusHeadroom = cardH * (youTvScale - 1f) / 2f
 
@@ -234,7 +234,7 @@ fun MainSectionRow(
                     horizontalArrangement = Arrangement.spacedBy(YouTv.rowSpacing)
                 ) {
                     if (section.items.isEmpty() && section.isLoading) {
-                        items(deviceClass.maxShimmerItems(), key = { "shimmer_$it" }) {
+                        items(6, key = { "shimmer_$it" }) {
                             ShimmerBox(
                                 modifier = Modifier
                                     .width(
@@ -530,34 +530,6 @@ private fun YouTvCard(
                         .fillMaxWidth(((movie.watchProgress ?: 0) / 100f).coerceIn(0.02f, 1f))
                         .height(4.dp)
                         .background(accentColor, RoundedCornerShape(2.dp))
-                )
-            }
-        }
-
-        if (!large || isFocused) {
-            androidx.tv.material3.Text(
-                text = movie.title,
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = if (isFocused) FontWeight.Bold else FontWeight.SemiBold,
-                fontFamily = Montserrat,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = if (showProgressLine) 4.dp else 6.dp, start = 2.dp)
-            )
-        }
-        if (!large) {
-            val genre = movie.genres.firstOrNull() ?: movie.quality?.uppercase() ?: ""
-            if (genre.isNotBlank()) {
-                androidx.tv.material3.Text(
-                    text = genre,
-                    color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 11.sp,
-                    fontFamily = Montserrat,
-                    fontWeight = FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 2.dp)
                 )
             }
         }

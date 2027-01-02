@@ -46,6 +46,30 @@ import ua.ukrtv.app.ui.home.components.HomeBackground
 import ua.ukrtv.app.ui.theme.*
 import ua.ukrtv.app.util.DeviceClass
 
+private fun isWidePosterProvider(provider: String?, pageUrl: String? = null): Boolean {
+    val p = provider?.uppercase()
+    if (p != null && (p.contains("UAFLIX") || p.contains("UAFIX"))) return true
+    val url = pageUrl?.lowercase() ?: return false
+    return url.contains("uafix.net") || url.contains("uaflix")
+}
+
+private fun mediaGridSpan(index: Int, maxLineSpan: Int, wideCards: Boolean): GridItemSpan {
+    val columns = maxLineSpan.coerceAtLeast(1)
+    if (columns < 2) return GridItemSpan(1)
+    if (wideCards) {
+        // Wide posters (e.g. UAFLIX 16:9): featured item takes a full row, rest fill normally.
+        return if (index % 7 == 0) GridItemSpan(columns) else GridItemSpan(1)
+    }
+    if (columns < 3) return GridItemSpan(1)
+    // Portrait posters: featured spans 2 cols at a matching row height.
+    return if (index % 7 == 0) GridItemSpan(2) else GridItemSpan(1)
+}
+
+private fun isFeaturedMediaIndex(index: Int, wideCards: Boolean): Boolean {
+    // Must match mediaGridSpan's period. Column-count guards are handled at span time.
+    return index % 7 == 0
+}
+
 @Composable
 fun MediaGridScreen(
     title: String,
@@ -159,9 +183,10 @@ private fun TvMediaGridScreen(
             // YouTV-style info line: shows the currently focused grid item.
             GridFocusInfoPanel(movie = focusedMovie, brandColor = brandColor)
 
+            val wideCards = items.firstOrNull()?.let { isWidePosterProvider(it.provider, it.pageUrl) } == true
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Adaptive(180.dp),
+                columns = if (wideCards) GridCells.Adaptive(240.dp) else GridCells.Adaptive(180.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp),
@@ -181,7 +206,13 @@ private fun TvMediaGridScreen(
                         }
                     }
                 }
-                itemsIndexed(items, key = { _, movie -> movie.id }, contentType = { _, _ -> "movie" }) { index, movie ->
+                itemsIndexed(
+                    items,
+                    key = { _, movie -> movie.id },
+                    span = { index, _ -> mediaGridSpan(index, this.maxLineSpan, wideCards) },
+                    contentType = { _, _ -> "movie" }
+                ) { index, movie ->
+                    val featured = isFeaturedMediaIndex(index, wideCards)
                     CompactMediaCard(
                         movie,
                         { onMovieClick(movie) },
@@ -189,6 +220,7 @@ private fun TvMediaGridScreen(
                         entranceTrigger,
                         deviceClass,
                         gridState,
+                        featured = featured,
                         onFocused = { focusedMovie = it }
                     )
                 }
@@ -216,6 +248,7 @@ private fun CompactMediaCard(
     entranceTrigger: Long,
     deviceClass: DeviceClass,
     gridState: LazyGridState,
+    featured: Boolean = false,
     onFocused: ((Movie) -> Unit)? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -239,7 +272,25 @@ private fun CompactMediaCard(
     val entranceScale by animateFloatAsState(if (itemVisible) 1f else 0.95f, spring(0.7f, 300f))
     val focusScale = if (isFocused) 1.05f else 1f
 
-    val (gridW, gridH) = if (deviceClass == DeviceClass.HIGH) 360 to 540 else 180 to 270
+    val wideCard = isWidePosterProvider(movie.provider, movie.pageUrl)
+    val (gridW, gridH) = when {
+        wideCard && featured && deviceClass == DeviceClass.HIGH -> 1280 to 720
+        wideCard && featured -> 720 to 405
+        wideCard && deviceClass == DeviceClass.HIGH -> 640 to 360
+        wideCard -> 320 to 180
+        featured && deviceClass == DeviceClass.HIGH -> 720 to 540
+        featured -> 360 to 270
+        deviceClass == DeviceClass.HIGH -> 360 to 540
+        else -> 180 to 270
+    }
+    // UAFLIX posters are wide (16:9). Portrait providers keep 2:3, with a larger 4:3 featured tile.
+    val aspect = when {
+        wideCard -> 16f / 9f
+        featured -> 4f / 3f
+        else -> 2f / 3f
+    }
+    val titleLines = if (featured) 1 else 2
+    val titleSize = if (featured) 15.sp else 12.sp
     
     Column(modifier = Modifier.graphicsLayer {
         val s = entranceScale * focusScale
@@ -248,29 +299,64 @@ private fun CompactMediaCard(
         Surface(
             onClick = onClick,
             interactionSource = interactionSource,
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-            modifier = Modifier.aspectRatio(2f/3f).fillMaxWidth()
+            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(if (featured) 10.dp else 8.dp)),
+            modifier = Modifier.aspectRatio(aspect).fillMaxWidth()
         ) {
             Box(Modifier.fillMaxSize()) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current).data(movie.poster).size(gridW, gridH).deviceImage(deviceClass, isMediatek).build(),
                     contentDescription = movie.title,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(if (featured) 10.dp else 8.dp)),
                     placeholder = PlaceholderDark
                 )
+                if (featured) {
+                    // Soft bottom scrim so the featured title reads over bright posters.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(72.dp)
+                            .align(Alignment.BottomStart)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))
+                                )
+                            )
+                    )
+                    val meta = buildList {
+                        movie.year?.let { add(it.toString()) }
+                        movie.rating?.let { add("★ $it") }
+                    }.joinToString("  •  ")
+                    if (meta.isNotEmpty()) {
+                        Text(
+                            text = meta,
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
+                        )
+                    }
+                }
                 movie.provider?.let { p ->
                     val pColor = when (p) {
                         "Dopizna" -> Color(0xFF7C4DFF)
                         else -> Color(0xFF4ECDC4)
                     }
-                    Box(modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(pColor.copy(0.85f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp)) {
+                    Box(modifier = Modifier.align(Alignment.TopEnd).padding(if (featured) 8.dp else 4.dp).background(pColor.copy(0.85f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp)) {
                         Text(p.uppercase(), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
-        Text(movie.title, color = Color.White.copy(0.8f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Text(
+            movie.title,
+            color = Color.White.copy(0.88f),
+            fontSize = titleSize,
+            fontWeight = if (featured) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = titleLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp)
+        )
     }
 }
 
@@ -351,23 +437,64 @@ private fun PhoneMediaGridScreen(
                 }
             }
         } else {
+            val wideCards = items.firstOrNull()?.let { isWidePosterProvider(it.provider, it.pageUrl) } == true
             LazyVerticalGrid(
-                columns = GridCells.Fixed(PhoneGridDefaults.columns),
+                columns = if (wideCards) GridCells.Adaptive(160.dp) else GridCells.Fixed(PhoneGridDefaults.columns),
                 horizontalArrangement = Arrangement.spacedBy(PhoneGridDefaults.columnSpacing),
                 verticalArrangement = Arrangement.spacedBy(PhoneGridDefaults.rowSpacing),
                 contentPadding = PaddingValues(12.dp)
             ) {
-                items(items, key = { it.id }) { movie ->
+                itemsIndexed(
+                    items,
+                    key = { _, movie -> movie.id },
+                    span = { index, _ -> mediaGridSpan(index, this.maxLineSpan, wideCards) }
+                ) { index, movie ->
+                    val featured = isFeaturedMediaIndex(index, wideCards)
+                    val wideCard = isWidePosterProvider(movie.provider, movie.pageUrl)
                     Column(Modifier.fillMaxWidth().clickable { onMovieClick(movie) }) {
-                        Box(Modifier.fillMaxWidth().aspectRatio(2f/3f).clip(RoundedCornerShape(6.dp)).background(Color(0xFF141414))) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(
+                                    when {
+                                        wideCard -> 16f / 9f
+                                        featured -> 4f / 3f
+                                        else -> 2f / 3f
+                                    }
+                                )
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFF141414))
+                        ) {
                             AsyncImage(
                                 model = movie.poster,
                                 contentDescription = movie.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
+                            if (featured) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(56.dp)
+                                        .align(Alignment.BottomStart)
+                                        .background(
+                                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
+                                            )
+                                        )
+                                )
+                            }
                         }
-                        Text(movie.title, color = Color.White.copy(0.8f), fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+                        Text(
+                            movie.title,
+                            color = Color.White.copy(0.88f),
+                            fontSize = if (featured) 14.sp else 12.sp,
+                            fontWeight = if (featured) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 2,
+                            minLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
                     }
                 }
             }

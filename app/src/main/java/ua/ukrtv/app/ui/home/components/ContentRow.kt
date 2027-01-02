@@ -71,7 +71,6 @@ import ua.ukrtv.app.ui.theme.ProviderSizes
 import ua.ukrtv.app.ui.theme.LocalDeviceClass
 import ua.ukrtv.app.ui.theme.LocalFormFactor
 import ua.ukrtv.app.ui.theme.LocalIsMediatek
-import ua.ukrtv.app.ui.theme.LocalPerformanceRevision
 import ua.ukrtv.app.ui.theme.PhoneCardDefaults
 import ua.ukrtv.app.ui.theme.PhoneGridDefaults
 import ua.ukrtv.app.ui.theme.FormFactor
@@ -122,23 +121,7 @@ private fun PhoneContentRow(
     animatedContentScope: AnimatedContentScope? = null,
     providerHint: String? = null
 ) {
-    val entranceEpoch = LocalPerformanceRevision.current
-    var entranceDone by rememberSaveable(entranceEpoch) { mutableStateOf(false) }
-    val rowEntrance = remember { Animatable(0f) }
-    LaunchedEffect(items) {
-        if (!entranceDone && items.isNotEmpty()) {
-            entranceDone = true
-            rowEntrance.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = 0.85f,
-                    stiffness = Spring.StiffnessLow
-                )
-            )
-        } else {
-            rowEntrance.snapTo(1f)
-        }
-    }
+    val rowEntrance = remember { Animatable(1f) }
 
     val posterStyle = remember(items, providerHint) {
         val provider = items.firstOrNull()?.provider ?: providerHint
@@ -244,18 +227,10 @@ private fun TvContentRow(
     focusedRowId: String? = null,
     onRowFocused: (() -> Unit)? = null
 ) {
-    val deviceClass = LocalDeviceClass.current
-    val isMediatek = LocalIsMediatek.current
-    val cardScale = remember(deviceClass) {
-        if (deviceClass == DeviceClass.HIGH) 1.15f else 0.75f
-    }
-    // "Use large cards" is used for trending rows; keep it subtle on the premium preset
-    val largeCardScale = remember(deviceClass) {
-        if (deviceClass == DeviceClass.HIGH) 1.25f else 1.15f
-    }
-    val showFocusPanel = deviceClass == DeviceClass.HIGH
-    // Rail Fade uses plain alpha compositing — cheap even on Mediatek GPUs.
-    val rowFadeEnabled = deviceClass == DeviceClass.HIGH
+    val cardScale = 1.0f
+    val largeCardScale = 1.15f
+    val showFocusPanel = true
+    val rowFadeEnabled = true
     val isRowFocused = rowId == null || focusedRowId == rowId
     val lazyListState = rememberLazyListState()
     val (rowFocus, firstItemFocus, trailingFocus) = remember { FocusRequester.createRefs() }
@@ -280,25 +255,8 @@ private fun TvContentRow(
         }
     }
 
-    val animateEntrance = deviceClass == DeviceClass.HIGH && !isMediatek
-    val entranceEpoch = LocalPerformanceRevision.current
-    var entranceDone by rememberSaveable(entranceEpoch) { mutableStateOf(false) }
-    val rowEntrance = remember { Animatable(0f) }
-    LaunchedEffect(items) {
-        if (animateEntrance && !entranceDone && items.isNotEmpty()) {
-            entranceDone = true
-            // Netflix-style: spring entrance with overshoot for bouncy feel
-            rowEntrance.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = 0.8f,
-                    stiffness = Spring.StiffnessLow
-                )
-            )
-        } else {
-            rowEntrance.snapTo(1f)
-        }
-    }
+    val animateEntrance = false
+    val rowEntrance = remember { Animatable(1f) }
 
     val posterStyle = remember(items, providerHint) {
         val provider = items.firstOrNull()?.provider ?: providerHint
@@ -371,7 +329,7 @@ private fun TvContentRow(
                 horizontalArrangement = Arrangement.spacedBy(GridDefaults.columnSpacing)
             ) {
                 if (items.isEmpty() && isLoading) {
-                    items(deviceClass.maxShimmerItems(), key = { "shimmer_$it" }) { shimmerIndex ->
+                    items(6, key = { "shimmer_$it" }) { shimmerIndex ->
                         val shimmerWidth = tvDims.width * cardScale
                         val shimmerHeight = tvDims.height * cardScale
                         ShimmerBox(

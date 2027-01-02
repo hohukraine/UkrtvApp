@@ -35,10 +35,7 @@ import ua.ukrtv.app.ui.top200.Top200Screen
 import ua.ukrtv.app.ui.trends.FullTrendsGridScreen
 import ua.ukrtv.app.ui.category.FullCategoryGridScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import ua.ukrtv.app.ui.theme.LocalDeviceClass
 import ua.ukrtv.app.ui.theme.UkrtvTheme
-import ua.ukrtv.app.util.DeviceClass
-import ua.ukrtv.app.util.PerformancePreferences
 import ua.ukrtv.app.navigation.Screen
 import ua.ukrtv.app.ui.splash.SplashScreen
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -51,7 +48,6 @@ private const val MAX_SPLASH_MS = 8000L
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    @Inject lateinit var performancePreferences: PerformancePreferences
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -98,7 +94,7 @@ class MainActivity : ComponentActivity() {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
         setContent {
-            UkrtvTheme(performancePreferences = performancePreferences, formFactor = formFactor) {
+            UkrtvTheme(formFactor = formFactor) {
                 var showApp by remember { mutableStateOf(false) }
                 var showSplash by remember { mutableStateOf(true) }
                 var minDelayPassed by remember { mutableStateOf(false) }
@@ -151,9 +147,8 @@ class MainActivity : ComponentActivity() {
 fun UkrtvTVApp(formFactor: FormFactor, onHomeContentReady: () -> Unit = {}) {
     val navController = rememberNavController()
 
-    val deviceClass = LocalDeviceClass.current
-    val navEnterDur = if (deviceClass == DeviceClass.HIGH) 400 else 0
-    val navExitDur = if (deviceClass == DeviceClass.HIGH) 300 else 0
+    val navEnterDur = 300
+    val navExitDur = 200
 
     val onMovieClick = remember(navController) {
         { movie: ua.ukrtv.app.domain.model.Movie ->
