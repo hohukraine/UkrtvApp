@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -72,6 +73,7 @@ fun MovieCard(
     modifier: Modifier = Modifier,
     focusModifier: Modifier = Modifier,
     showFocusPanel: Boolean = false,
+    enableTranslation: Boolean = true,
     onFocused: (() -> Unit)? = null,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedContentScope: AnimatedContentScope? = null,
@@ -104,7 +106,7 @@ fun MovieCard(
     )
 
     val translateY by animateFloatAsState(
-        targetValue = if (isFocused && isTv) (-14f) else 0f,
+        targetValue = if (isFocused && isTv && enableTranslation) (-14f) else 0f,
         animationSpec = spring(
             dampingRatio = 0.75f,
             stiffness = Spring.StiffnessLow
@@ -191,6 +193,7 @@ fun MovieCard(
         modifier = modifier
             .width(width)
             .height(height + labelHeight)
+            .zIndex(if (isFocused) 10f else 0f)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

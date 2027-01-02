@@ -2,9 +2,12 @@ package ua.ukrtv.app.ui.search
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -94,7 +97,7 @@ data class Suggestion(val text: String, val type: SuggestionType)
 
 enum class SuggestionType { HISTORY, TRENDING }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun SearchScreen(
     onMovieClick: (Movie) -> Unit,
@@ -236,8 +239,40 @@ fun SearchScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Box(modifier = Modifier.fillMaxSize()) {
-            when (val s = state) {
+        CompositionLocalProvider(
+            LocalBringIntoViewSpec provides object : BringIntoViewSpec {
+                override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                    // Only scroll when the focused item is outside a comfortable viewport band.
+                    // Returning 0 when already visible prevents the "jump on every focus move"
+                    // caused by always re-centering the item.
+                    val topBound = containerSize * 0.10f
+                    val bottomBound = containerSize * 0.82f
+                    val itemEnd = offset + size
+                    return when {
+                        offset < topBound -> {
+                            // Item is above the safe area: bring its top to topBound.
+                            val scroll = offset - topBound
+                            // If scrolling would push the bottom past bottomBound (tall item),
+                            // prefer aligning the top.
+                            if (itemEnd - scroll > bottomBound && size <= (bottomBound - topBound)) {
+                                itemEnd - bottomBound
+                            } else {
+                                scroll
+                            }
+                        }
+                        itemEnd > bottomBound -> {
+                            // Item is below the safe area: bring its bottom to bottomBound.
+                            val scroll = itemEnd - bottomBound
+                            // Don't push the top above topBound.
+                            if (offset - scroll < topBound) offset - topBound else scroll
+                        }
+                        else -> 0f
+                    }
+                }
+            }
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (val s = state) {
                 is SearchState.Idle -> {
                     if (query.isNotEmpty() && suggestions.isNotEmpty()) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -374,7 +409,7 @@ fun SearchScreen(
                                 val cardWidth = if (isPhone) PhoneCardDefaults.posterWidth else CardDefaults.posterWidth
                                 val cardHeight = if (isPhone) PhoneCardDefaults.posterHeight else CardDefaults.posterHeight
                                 val colSpacing = if (isPhone) PhoneGridDefaults.columnSpacing else GridDefaults.columnSpacing
-                                val rowSpacing = if (isPhone) PhoneGridDefaults.rowSpacing else GridDefaults.rowSpacing
+                                val rowSpacing = if (isPhone) PhoneGridDefaults.rowSpacing else 48.dp
 
                                 val rows = trending.chunked(columns)
                                 items(rows.size, key = { "trending_row_$it" }, contentType = { "trending_row" }) { rowIndex ->
@@ -397,6 +432,7 @@ fun SearchScreen(
                                                 movie = movie,
                                                 width = cardWidth,
                                                 height = cardHeight,
+                                                enableTranslation = false,
                                                 onClick = onClick
                                             )
                                         }
@@ -468,7 +504,7 @@ fun SearchScreen(
                                 modifier = Modifier.graphicsLayer { alpha = resultsAlpha },
                                 columns = GridCells.Fixed(GridDefaults.columns),
                                 horizontalArrangement = Arrangement.spacedBy(GridDefaults.columnSpacing),
-                                verticalArrangement = Arrangement.spacedBy(GridDefaults.rowSpacing),
+                                verticalArrangement = Arrangement.spacedBy(48.dp),
                                 contentPadding = PaddingValues(bottom = 32.dp)
                             ) {
                                 items(s.results, key = { it.id + it.pageUrl }, contentType = { "movie" }) { movie ->
@@ -482,6 +518,7 @@ fun SearchScreen(
                                         movie = movie,
                                         width = CardDefaults.posterWidth,
                                         height = CardDefaults.posterHeight,
+                                        enableTranslation = false,
                                         onClick = onClick
                                     )
                                 }
@@ -537,8 +574,9 @@ fun SearchScreen(
                 }
             }
         }
+      }
     }
-    }
+  }
 }
 
 @Composable
